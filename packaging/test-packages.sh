@@ -51,6 +51,11 @@ final_rpm=$(rpm -qp --qf '%{VERSION}' "$WORK"/final/dist/*.rpm)
     || fail "RPM $rc_rpm does not sort before $final_rpm"
 ok "RPM $rc_rpm sorts before $final_rpm"
 
+# ── No build leftovers in the DEB's control area ─────────────────────────────
+ctrl=$(dpkg-deb --ctrl-tarfile "$WORK"/final/dist/*.deb | tar -tf - | sed 's|^\./||' | grep . | LC_ALL=C sort | tr '\n' ' ')
+[[ "$ctrl" == "changelog control postinst postrm prerm " ]] || fail "unexpected DEB control files: $ctrl"
+ok "DEB control files: $ctrl"
+
 # ── Signing and verification, with throwaway keys ────────────────────────────
 # expect_fail <what> <expected output> <command...>
 expect_fail() {

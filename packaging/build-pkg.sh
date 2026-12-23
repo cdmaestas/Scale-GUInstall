@@ -130,6 +130,7 @@ build_deb() {
     local installed_size
     installed_size=$(du -sk "$deb_root/$deb_name" | cut -f1)
     sed -i.bak "s/^Version:.*/Version: ${VERSION}-${RELEASE}/" "$deb_root/$deb_name/DEBIAN/control"
+    rm "$deb_root/$deb_name/DEBIAN/control.bak"    # or it ships inside the package
     echo "Installed-Size: $installed_size" >> "$deb_root/$deb_name/DEBIAN/control"
 
     # gzip: debsigs cannot sign the zstd members dpkg-deb now produces by default
