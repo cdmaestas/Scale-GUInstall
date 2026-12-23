@@ -23,6 +23,7 @@ if command -v shellcheck &>/dev/null; then
     packaging/build-vendor.sh \
     packaging/set-version.sh \
     packaging/test-packages.sh \
+    packaging/test-offline-install.sh \
     packaging/verify-pkgs.sh \
     packaging/sign-pkgs.sh \
     packaging/check-parity.sh \

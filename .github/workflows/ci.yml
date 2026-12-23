@@ -153,6 +153,7 @@ jobs:
             packaging/build-vendor.sh \
             packaging/set-version.sh \
             packaging/test-packages.sh \
+            packaging/test-offline-install.sh \
             packaging/verify-pkgs.sh \
             packaging/sign-pkgs.sh \
             packaging/check-parity.sh \
@@ -307,6 +308,45 @@ jobs:
 
       - name: Build and check packages
         run: packaging/test-packages.sh
+
+  # ── Install with networking disabled ──────────────────────────────────────
+  offline-install:
+    name: Offline install (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04", "almalinux:9", "almalinux:10"]
+    env:
+      # v1.3.0, the last release that ran pip at install time. By commit, because
+      # the release workflow deletes old tags.
+      OLD_RELEASE: c232f4275460de28cd044c369b0c5664c7984419
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev rpm python3-venv
+
+      - name: Build the previous release
+        shell: bash
+        run: |
+          git fetch --depth 1 origin "$OLD_RELEASE"
+          mkdir /tmp/old
+          git archive "$OLD_RELEASE" | tar -x -C /tmp/old
+          sed -i 's/^Version:.*/Version:        1.3.0/' /tmp/old/packaging/scale-guinstall.spec
+          sed -i 's/^VERSION=.*/VERSION="1.3.0"/' /tmp/old/packaging/build-pkg.sh
+          /tmp/old/packaging/build-pkg.sh
+
+      - name: Build the packages under test
+        run: |
+          packaging/set-version.sh 9.9.9
+          packaging/build-pkg.sh
+
+      - name: Install, upgrade and remove with networking disabled
+        run: packaging/test-offline-install.sh "$IMAGE" dist /tmp/old/dist
 
   # ── Build DEB ─────────────────────────────────────────────────────────────
   build-deb:
