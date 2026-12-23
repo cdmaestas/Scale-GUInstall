@@ -566,9 +566,10 @@ async def start_grafanabridge(toolkit: str, enable: bool = True, dry_run: bool =
     Grafana Bridge (gpfs.grafana-bridge — lets Grafana query GPFS's
     perfmon/zimon data) in the cluster definition. Like `enable
     nfs|smb|s3`, this only stages the setting; a subsequent
-    start_phase(phase="deploy") actually installs and activates it —
-    this call never does that itself. Use check_operation to see the
-    result of a real run."""
+    start_phase(phase="install") installs it on the pmcollector node
+    (deploy does not) — this call never does that itself, and IBM's
+    docs say it then needs manual configuration. Use check_operation
+    to see the result of a real run."""
     return await _mutate(
         "POST", "/api/stream/grafanabridge", dry_run,
         json_body={"toolkit": toolkit, "enable": enable, "dry_run": dry_run},

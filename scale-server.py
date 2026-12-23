@@ -1851,7 +1851,8 @@ def _gen_grafanabridge(toolkit, enable, dry_run=False, op=None):
     if rc == 0:
         msg = f"[OK] Grafana Bridge {action}d in the cluster definition."
         if enable:
-            msg += " Run deploy to install and activate it."
+            msg += (" Run install to install it on the pmcollector node"
+                    " (IBM's docs say it then needs manual configuration).")
         yield sse_final_status(dry_run, msg)
     else:
         yield sse("error", f"[ERROR] grafanabridge {action} exited with code {rc}.")
@@ -1961,8 +1962,9 @@ def stream_grafanabridge():
     `spectrumscale grafanabridge enable|disable` — stages the Grafana
     Bridge (gpfs.grafana-bridge) in the cluster definition. Like the
     `enable nfs|smb|s3` protocol flags, this only stages the setting;
-    the bridge is actually installed and started during the next
-    `deploy` run, not by this call.
+    the bridge is installed on the pmcollector node by the next
+    `install` run (per IBM's 6.0.1 docs; `deploy` does not install
+    it), not by this call.
     """
     if request.method == "OPTIONS":
         return "", 204
@@ -1995,7 +1997,8 @@ def stream_grafanabridge():
             if rc == 0:
                 msg = f"[OK] Grafana Bridge {action}d in the cluster definition."
                 if enable:
-                    msg += " Run deploy to install and activate it."
+                    msg += (" Run install to install it on the pmcollector node"
+                            " (IBM's docs say it then needs manual configuration).")
                 yield sse_final_status(dry_run, msg)
                 if op:
                     _release_operation(op, "success")

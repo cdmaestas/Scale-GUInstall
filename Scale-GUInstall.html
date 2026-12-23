@@ -1476,7 +1476,7 @@
                 <button class="toggle" id="grafanabridge-toggle" onclick="this.classList.toggle('on'); updateClusterCmdPreview()"></button>
                 <span class="toggle-label" id="grafanabridge-toggle-label">Disabled</span>
               </div>
-              <div class="form-help">Stages the Grafana Bridge (<code>gpfs.grafana-bridge</code>) so Grafana can query GPFS's performance monitoring data. Only staged here — installed and started during Deploy.</div>
+              <div class="form-help">Stages the Grafana Bridge (<code>gpfs.grafana-bridge</code>) so Grafana can query GPFS's performance monitoring data. Only staged here — installed on the performance-monitoring collector node during Install (not Deploy). IBM's docs say it then needs manual configuration.</div>
             </div>
           </div>
         </div>
@@ -2295,8 +2295,8 @@
           <div class="notification notification-info" style="margin-bottom:var(--spacing-05)">
             <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" style="color:var(--cds-support-info)"><path d="M16 2a14 14 0 1014 14A14 14 0 0016 2zm-1 6h2v9h-2zm1 14a1.5 1.5 0 111.5-1.5A1.5 1.5 0 0116 22z"/></svg>
             <div class="notification-content">
-              <h4>Want the Grafana Bridge? Stage it before Deploy, not after</h4>
-              <p>Unlike the GPFS performance tunables, <code>grafanabridge enable</code> is only staged in the cluster definition — Deploy is what actually installs and activates it. If it's not enabled before you click Run Deploy below, it won't come up until you re-run Deploy. See <a href="#" onclick="navigateTo('cluster'); return false;">Cluster Settings &rarr; Grafana Bridge</a>.</p>
+              <h4>Want the Grafana Bridge? Install installs it — Deploy doesn't</h4>
+              <p><code>grafanabridge enable</code> is only staged in the cluster definition; the Install phase is what installs it, on the performance-monitoring collector node. If it wasn't enabled before you ran Install, enable it now and re-run Install — running Deploy won't add it. IBM's docs say it then needs manual configuration. See <a href="#" onclick="navigateTo('cluster'); return false;">Cluster Settings &rarr; Grafana Bridge</a>.</p>
             </div>
           </div>
 

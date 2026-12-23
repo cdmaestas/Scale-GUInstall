@@ -2,7 +2,7 @@
 /api/stream/grafanabridge (`spectrumscale grafanabridge enable|disable`) and
 /api/list/grafanabridge (`spectrumscale grafanabridge list`) — like
 callhome, this only stages the setting in the cluster definition; a
-subsequent `deploy` actually installs and activates the bridge.
+subsequent `install` (not `deploy`) installs the bridge on the pmcollector node.
 """
 import pytest
 
@@ -55,7 +55,8 @@ def test_enable_builds_the_correct_command(ss, monkeypatch, _fake_toolkit_exists
     )
     body = resp.get_data(as_text=True)
     assert captured["cmd"] == ["sudo", "-n", "/tmp/spectrumscale", "grafanabridge", "enable"]
-    assert "Run deploy to install and activate it" in body
+    assert "Run install to install it on the pmcollector node" in body
+    assert "deploy" not in body
 
 
 def test_defaults_to_disable(ss, monkeypatch, _fake_toolkit_exists):
