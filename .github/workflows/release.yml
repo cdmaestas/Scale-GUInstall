@@ -20,23 +20,10 @@ jobs:
 
       - name: Set version from tag
         run: |
-          TAG="${GITHUB_REF_NAME#v}"          # strip leading v  (e.g. 0.1.0-beta.1)
-          RPM_VER="${TAG//-/.}"               # RPM forbids '-'; replace with '.' (safe, no shell expansion)
+          TAG="${GITHUB_REF_NAME#v}"                   # e.g. 1.4.0-rc.1
+          PKG_VER=$(packaging/set-version.sh "$TAG")   # e.g. 1.4.0~rc.1
           echo "VERSION=$TAG" >> "$GITHUB_ENV"
-          # Patch the version into the spec (RPM-safe: hyphens → tildes)
-          # Use awk so the replacement value is never interpreted by sed/shell
-          awk -v v="Version:        $RPM_VER" '/^Version:/{print v; next} 1' \
-            packaging/scale-guinstall.spec > /tmp/_spec && mv /tmp/_spec packaging/scale-guinstall.spec
-          # Patch debian control and changelog (Debian allows hyphens in upstream version)
-          awk -v v="Version: $TAG" '/^Version:/{print v; next} 1' \
-            packaging/debian/control > /tmp/_ctrl && mv /tmp/_ctrl packaging/debian/control
-          # Update changelog date/version
-          awk -v v="scale-guinstall ($TAG-1) unstable; urgency=low" \
-            'NR==1{print v; next} 1' \
-            packaging/debian/changelog > /tmp/_cl && mv /tmp/_cl packaging/debian/changelog
-          # Patch build-pkg.sh VERSION variable (preserve executable bit)
-          awk -v v="VERSION=\"$RPM_VER\"" '/^VERSION=/{print v; next} 1' \
-            packaging/build-pkg.sh > /tmp/_bpkg && chmod +x /tmp/_bpkg && mv /tmp/_bpkg packaging/build-pkg.sh
+          echo "PKG_VERSION=$PKG_VER" >> "$GITHUB_ENV"
 
       - name: Build RPM and DEB
         run: ./packaging/build-pkg.sh
@@ -68,6 +55,16 @@ jobs:
             rpm --checksig "$rpm" && echo "OK: $rpm signature valid"
           done
 
+      # The release notes name files after the tag, and GitHub may rename
+      # assets whose names contain "~". Package metadata keeps the "~".
+      - name: Name the release files after the tag
+        run: |
+          if [[ "$PKG_VERSION" != "$VERSION" ]]; then
+            for f in dist/*"$PKG_VERSION"*; do
+              mv -- "$f" "${f//"$PKG_VERSION"/$VERSION}"
+            done
+          fi
+
       - name: List artifacts
         run: ls -lh dist/
 
@@ -86,6 +83,7 @@ jobs:
             dist/*.deb
             Scale-GUInstall.html
             packaging/RPM-GPG-KEY-scale-guinstall
+          fail_on_unmatched_files: true
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
 
