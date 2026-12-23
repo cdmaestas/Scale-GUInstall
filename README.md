@@ -59,6 +59,21 @@ sudo dnf install --nogpgcheck ./scale-guinstall-<version>-1.noarch.rpm
 sudo apt install ./scale-guinstall_<version>-1_all.deb
 ```
 
+#### Verifying the DEB signature
+
+`apt` does not check a local package's signature. To check it, download the `.deb`, `RPM-GPG-KEY-scale-guinstall` and `scale-guinstall-debsig-policy.pol` from the release, then:
+
+```bash
+sudo apt install debsig-verify gpg
+FPR=8CA2C904723ADD47434C8D660F416B32A70F7FBE
+sudo mkdir -p /usr/share/debsig/keyrings/$FPR /etc/debsig/policies/$FPR
+gpg --dearmor < RPM-GPG-KEY-scale-guinstall | sudo tee /usr/share/debsig/keyrings/$FPR/debsig.gpg > /dev/null
+sudo cp scale-guinstall-debsig-policy.pol /etc/debsig/policies/$FPR/generic.pol
+debsig-verify scale-guinstall_<version>-1_all.deb
+```
+
+A good package prints `debsig: Verified package from ...` and exits 0. On an air-gapped node, `debsig-verify` and `gpg` have to come from your distribution mirror. DEBs from 1.3.0 and earlier are not signed.
+
 The post-install script automatically creates a virtual environment at `/usr/lib/scale-guinstall/venv` and installs Flask and waitress into it — no additional steps needed.
 
 Both packages also install `/etc/profile.d/scale-guinstall-mmfs.sh`, which adds `/usr/lpp/mmfs/bin` to `$PATH` so GPFS `mm*` commands work in interactive shells (log out/in or `source /etc/profile.d/scale-guinstall-mmfs.sh` to pick it up). The backend itself always uses full `/usr/lpp/mmfs/bin/...` paths and does not depend on this.

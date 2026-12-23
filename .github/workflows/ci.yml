@@ -153,6 +153,7 @@ jobs:
             packaging/set-version.sh \
             packaging/test-packages.sh \
             packaging/verify-pkgs.sh \
+            packaging/sign-pkgs.sh \
             packaging/scale-guinstall-wrapper \
             packaging/scale-guinstall-mmfs.sh \
             packaging/enable-ssh-forwarding.sh \
@@ -298,7 +299,9 @@ jobs:
       - uses: actions/checkout@v4.2.2
 
       - name: Install packaging tools
-        run: sudo apt-get install -y dpkg-dev rpm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev rpm debsigs debsig-verify
 
       - name: Build and check packages
         run: packaging/test-packages.sh

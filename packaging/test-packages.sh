@@ -8,7 +8,7 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 fail() { echo "FAIL: $*" >&2; exit 1; }
 ok()   { echo "ok: $*"; }
 
-for tool in rpm rpmbuild rpmsign dpkg dpkg-deb gpg gpgconf; do
+for tool in rpm rpmbuild rpmsign dpkg dpkg-deb gpg gpgconf debsigs debsig-verify; do
     command -v "$tool" >/dev/null || fail "$tool is required"
 done
 
@@ -51,7 +51,7 @@ final_rpm=$(rpm -qp --qf '%{VERSION}' "$WORK"/final/dist/*.rpm)
     || fail "RPM $rc_rpm does not sort before $final_rpm"
 ok "RPM $rc_rpm sorts before $final_rpm"
 
-# ── Signature verification, with throwaway keys ──────────────────────────────
+# ── Signing and verification, with throwaway keys ────────────────────────────
 # expect_fail <what> <expected output> <command...>
 expect_fail() {
     local what=$1 want=$2 out
@@ -61,32 +61,62 @@ expect_fail() {
     ok "$what is rejected"
 }
 
-# keygen <name>: a key shaped like the release key (primary plus signing subkey),
-# in its own GNUPGHOME. Sets FPR and writes the public half to $WORK/<name>.asc.
-keygen() {
-    local home=$WORK/gnupg-$1
-    mkdir -m 700 "$home"
-    GNUPGHOME=$home gpg --batch --quiet --no-auto-check-trustdb --passphrase '' \
-        --quick-generate-key "throwaway $1 <$1@example.invalid>" rsa3072 cert,sign 1d
-    FPR=$(GNUPGHOME=$home gpg --with-colons --list-secret-keys | awk -F: '/^fpr/{print $10; exit}')
-    GNUPGHOME=$home gpg --batch --quiet --no-auto-check-trustdb --passphrase '' --quick-add-key "$FPR" rsa3072 sign 1d
-    GNUPGHOME=$home gpg --armor --export "$FPR" >"$WORK/$1.asc"
-}
-
-keygen release
-release_fpr=$FPR
-keygen other
-other_fpr=$FPR
-
+pubkey=$ROOT/packaging/RPM-GPG-KEY-scale-guinstall
+policy=$ROOT/packaging/scale-guinstall-debsig-policy.pol
+sign=$ROOT/packaging/sign-pkgs.sh
 verify=$ROOT/packaging/verify-pkgs.sh
-mkdir "$WORK/unsigned" "$WORK/signed" "$WORK/wrongkey"
-cp "$WORK"/final/dist/*.rpm "$WORK/unsigned/"
-cp "$WORK"/final/dist/*.rpm "$WORK/signed/"
-cp "$WORK"/final/dist/*.rpm "$WORK/wrongkey/"
-GNUPGHOME=$WORK/gnupg-release rpmsign --define "__gpg $(command -v gpg)" --define "_gpg_name $release_fpr" --addsign "$WORK"/signed/*.rpm >/dev/null
-GNUPGHOME=$WORK/gnupg-other rpmsign --define "__gpg $(command -v gpg)" --define "_gpg_name $other_fpr" --addsign "$WORK"/wrongkey/*.rpm >/dev/null
 
-expect_fail "an unsigned RPM" "not signed" "$verify" "$WORK/unsigned" "$WORK/release.asc"
-expect_fail "an RPM signed by another key" "NOT OK" "$verify" "$WORK/wrongkey" "$WORK/release.asc"
-"$verify" "$WORK/signed" "$WORK/release.asc" >/dev/null || fail "a correctly signed RPM was rejected"
-ok "a correctly signed RPM is accepted"
+published_fpr=$(gpg --batch --show-keys --with-colons "$pubkey" | awk -F: '/^fpr/{print $10; exit}')
+[[ $(grep -oE 'id="[^"]*"' "$policy" | sort -u) == "id=\"$published_fpr\"" ]] \
+    || fail "the committed debsig policy does not match the committed public key"
+ok "the committed debsig policy matches the committed public key"
+
+# keygen <name>: a key shaped like the release key (primary plus signing
+# subkey), in its own GNUPGHOME. Writes <name>.asc, <name>.key and <name>.pol.
+keygen() {
+    local home=$WORK/gnupg-$1 fpr
+    mkdir -m 700 "$home"
+    echo no-auto-check-trustdb >"$home/gpg.conf"
+    GNUPGHOME=$home gpg --batch --quiet --passphrase '' \
+        --quick-generate-key "throwaway $1 <$1@example.invalid>" rsa3072 cert,sign 1d
+    fpr=$(GNUPGHOME=$home gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr/{print $10; exit}')
+    GNUPGHOME=$home gpg --batch --quiet --passphrase '' --quick-add-key "$fpr" rsa3072 sign 1d
+    GNUPGHOME=$home gpg --batch --armor --export "$fpr" >"$WORK/$1.asc"
+    GNUPGHOME=$home gpg --batch --armor --export-secret-keys "$fpr" >"$WORK/$1.key"
+    sed "s/$published_fpr/$fpr/g" "$policy" >"$WORK/$1.pol"
+}
+keygen release
+keygen other
+
+# copy <dir>: an unsigned RPM and DEB in $WORK/<dir>
+copy() { mkdir "$WORK/$1"; cp "$WORK"/final/dist/*.rpm "$WORK"/final/dist/*.deb "$WORK/$1/"; }
+# sign_with <key file> <name of pubkey/policy> <dir>
+sign_with() { GPG_PRIVATE_KEY=$(cat "$1") "$sign" "$WORK/$3" "$WORK/$2.asc" "$WORK/$2.pol"; }
+
+copy unsigned
+copy signed
+copy wrongkey
+sign_with "$WORK/release.key" release signed >"$WORK/sign.log" 2>&1 || { cat "$WORK/sign.log" >&2; fail "signing"; }
+sign_with "$WORK/other.key" other wrongkey >"$WORK/sign.log" 2>&1 || { cat "$WORK/sign.log" >&2; fail "signing"; }
+
+"$verify" "$WORK/signed" "$WORK/release.asc" "$WORK/release.pol" >/dev/null \
+    || fail "correctly signed packages were rejected"
+ok "a signed RPM and DEB are accepted"
+
+expect_fail "an unsigned RPM" "not signed" "$verify" "$WORK/unsigned" "$WORK/release.asc" "$WORK/release.pol"
+expect_fail "an RPM signed by another key" "NOT OK" "$verify" "$WORK/wrongkey" "$WORK/release.asc" "$WORK/release.pol"
+
+mkdir "$WORK/unsigned-deb" "$WORK/wrongkey-deb"
+cp "$WORK"/signed/*.rpm "$WORK"/unsigned/*.deb "$WORK/unsigned-deb/"
+cp "$WORK"/signed/*.rpm "$WORK"/wrongkey/*.deb "$WORK/wrongkey-deb/"
+expect_fail "an unsigned DEB" "debsig-verify rejected" "$verify" "$WORK/unsigned-deb" "$WORK/release.asc" "$WORK/release.pol"
+expect_fail "a DEB signed by another key" "debsig-verify rejected" "$verify" "$WORK/wrongkey-deb" "$WORK/release.asc" "$WORK/release.pol"
+
+copy refused
+GNUPGHOME=$WORK/gnupg-release gpg --batch --armor --export-secret-subkeys >"$WORK/subkeys.key"
+: >"$WORK/empty.key"
+expect_fail "an empty signing key" "empty or unset" sign_with "$WORK/empty.key" release refused
+expect_fail "a key other than the published one" "not the key published" sign_with "$WORK/other.key" release refused
+expect_fail "a key without its primary secret" "lacks the primary secret key" sign_with "$WORK/subkeys.key" release refused
+expect_fail "a stale debsig policy" "does not carry the fingerprint" \
+    env GPG_PRIVATE_KEY="$(cat "$WORK/release.key")" "$sign" "$WORK/refused" "$WORK/release.asc" "$policy"

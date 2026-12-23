@@ -56,6 +56,8 @@ sudo dnf install ./{rpm_name}
 ```bash
 sudo apt install ./{deb_name}
 ```
+`apt` does not check a local package's signature; see
+[Verifying the DEB signature](https://github.com/{repo}/blob/main/README.md#verifying-the-deb-signature).
 
 Then start the server:
 ```bash

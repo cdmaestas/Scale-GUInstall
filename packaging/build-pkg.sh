@@ -132,7 +132,8 @@ build_deb() {
     sed -i.bak "s/^Version:.*/Version: ${VERSION}-${RELEASE}/" "$deb_root/$deb_name/DEBIAN/control"
     echo "Installed-Size: $installed_size" >> "$deb_root/$deb_name/DEBIAN/control"
 
-    dpkg-deb --build --root-owner-group "$deb_root/$deb_name" "$DIST/${deb_name}.deb"
+    # gzip: debsigs cannot sign the zstd members dpkg-deb now produces by default
+    dpkg-deb -Zgzip --build --root-owner-group "$deb_root/$deb_name" "$DIST/${deb_name}.deb"
     echo "    DEB: $DIST/${deb_name}.deb"
     rm -rf "$deb_root"
 }
