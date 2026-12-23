@@ -154,6 +154,7 @@ jobs:
             packaging/test-packages.sh \
             packaging/verify-pkgs.sh \
             packaging/sign-pkgs.sh \
+            packaging/check-parity.sh \
             packaging/scale-guinstall-wrapper \
             packaging/scale-guinstall-mmfs.sh \
             packaging/enable-ssh-forwarding.sh \

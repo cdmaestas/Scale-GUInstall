@@ -8,6 +8,15 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 fail() { echo "FAIL: $*" >&2; exit 1; }
 ok()   { echo "ok: $*"; }
 
+# expect_fail <what> <expected output> <command...>
+expect_fail() {
+    local what=$1 want=$2 out
+    shift 2
+    if out=$("$@" 2>&1); then fail "$what was accepted: $out"; fi
+    [[ "$out" == *"$want"* ]] || fail "$what failed for the wrong reason: $out"
+    ok "$what is rejected"
+}
+
 for tool in rpm rpmbuild rpmsign dpkg dpkg-deb gpg gpgconf debsigs debsig-verify; do
     command -v "$tool" >/dev/null || fail "$tool is required"
 done
@@ -51,21 +60,31 @@ final_rpm=$(rpm -qp --qf '%{VERSION}' "$WORK"/final/dist/*.rpm)
     || fail "RPM $rc_rpm does not sort before $final_rpm"
 ok "RPM $rc_rpm sorts before $final_rpm"
 
+# ── RPM and DEB install the same files with the same modes ───────────────────
+parity=$ROOT/packaging/check-parity.sh
+for v in rc final; do
+    "$parity" "$WORK/$v"/dist/*.rpm "$WORK/$v"/dist/*.deb || fail "$v packages differ"
+done
+
+# The check itself must notice a changed mode and a missing file.
+tampered() {  # name, command to run inside the unpacked DEB
+    dpkg-deb -R "$WORK"/final/dist/*.deb "$WORK/$1"
+    (cd "$WORK/$1" && bash -c "$2")
+    dpkg-deb -Zgzip --root-owner-group -b "$WORK/$1" "$WORK/$1.deb" >/dev/null
+}
+tampered mode "chmod 0755 usr/lib/scale-guinstall/scale-server.py"
+tampered missing "rm usr/lib/scale-guinstall/help.html"
+expect_fail "a DEB with a different file mode" "differ in paths or modes" \
+    "$parity" "$WORK"/final/dist/*.rpm "$WORK/mode.deb"
+expect_fail "a DEB with a missing file" "differ in paths or modes" \
+    "$parity" "$WORK"/final/dist/*.rpm "$WORK/missing.deb"
+
 # ── No build leftovers in the DEB's control area ─────────────────────────────
 ctrl=$(dpkg-deb --ctrl-tarfile "$WORK"/final/dist/*.deb | tar -tf - | sed 's|^\./||' | grep . | LC_ALL=C sort | tr '\n' ' ')
 [[ "$ctrl" == "changelog control postinst postrm prerm " ]] || fail "unexpected DEB control files: $ctrl"
 ok "DEB control files: $ctrl"
 
 # ── Signing and verification, with throwaway keys ────────────────────────────
-# expect_fail <what> <expected output> <command...>
-expect_fail() {
-    local what=$1 want=$2 out
-    shift 2
-    if out=$("$@" 2>&1); then fail "$what was accepted: $out"; fi
-    [[ "$out" == *"$want"* ]] || fail "$what failed for the wrong reason: $out"
-    ok "$what is rejected"
-}
-
 pubkey=$ROOT/packaging/RPM-GPG-KEY-scale-guinstall
 policy=$ROOT/packaging/scale-guinstall-debsig-policy.pol
 sign=$ROOT/packaging/sign-pkgs.sh

@@ -30,6 +30,9 @@ jobs:
       - name: Build RPM and DEB
         run: ./packaging/build-pkg.sh
 
+      - name: Check that the RPM and DEB match
+        run: packaging/check-parity.sh dist/*.rpm dist/*.deb
+
       - name: Sign and verify packages
         # Through env, never "${{ }}" in the script body: that writes the key
         # into the generated script file and lets its content be parsed as shell.
