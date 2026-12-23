@@ -57,11 +57,7 @@ jobs:
           done
 
       - name: Verify RPM signature
-        run: |
-          rpm --import packaging/RPM-GPG-KEY-scale-guinstall
-          for rpm in dist/*.rpm; do
-            rpm --checksig "$rpm" && echo "OK: $rpm signature valid"
-          done
+        run: packaging/verify-pkgs.sh dist packaging/RPM-GPG-KEY-scale-guinstall
 
       # The release notes name files after the tag, and GitHub may rename
       # assets whose names contain "~". Package metadata keeps the "~".

@@ -152,6 +152,7 @@ jobs:
             packaging/build-pkg.sh \
             packaging/set-version.sh \
             packaging/test-packages.sh \
+            packaging/verify-pkgs.sh \
             packaging/scale-guinstall-wrapper \
             packaging/scale-guinstall-mmfs.sh \
             packaging/enable-ssh-forwarding.sh \
