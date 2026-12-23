@@ -53,8 +53,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4.2.2
 
+      # The versions the packages ship (packaging/requirements.lock), plus pytest.
       - name: Install dependencies
-        run: pip install --quiet "flask>=3.0,<4" "waitress>=3.0,<4" pytest
+        run: |
+          CC=false pip install --quiet --require-hashes --no-deps -r packaging/requirements.lock
+          pip install --quiet pytest
 
       - name: Run tests
         run: python3 -m pytest tests/ -v
@@ -98,6 +101,11 @@ jobs:
 
       - name: Audit installed packages
         run: .audit-venv/bin/pip-audit
+
+      - name: Audit the locked dependencies the packages ship
+        run: |
+          .audit-venv/bin/pip-audit --require-hashes --disable-pip \
+            -r packaging/requirements.lock -r packaging/requirements-build.lock
 
   # ── Python lint ────────────────────────────────────────────────────────────
   # Small rule set (pyflakes, import order, bugbear, a few correctness rules) —
