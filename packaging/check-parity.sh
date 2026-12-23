@@ -5,7 +5,7 @@
 #
 # Documented differences (the only ones allowed):
 #   - Directories are not compared. A DEB lists every parent directory, while
-#     this RPM owns none of them and lets rpm create them.
+#     the RPM owns only the ones under /usr/lib/scale-guinstall.
 # Everything else must match: files and symlinks, their modes and link targets,
 # and the upstream version. If a difference is ever intended, list it here with
 # the reason and filter it below.

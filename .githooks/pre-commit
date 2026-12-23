@@ -20,6 +20,7 @@ if command -v shellcheck &>/dev/null; then
   shellcheck --severity=warning \
     start.sh \
     packaging/build-pkg.sh \
+    packaging/build-vendor.sh \
     packaging/set-version.sh \
     packaging/test-packages.sh \
     packaging/verify-pkgs.sh \

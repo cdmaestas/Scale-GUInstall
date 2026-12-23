@@ -79,6 +79,19 @@ expect_fail "a DEB with a different file mode" "differ in paths or modes" \
 expect_fail "a DEB with a missing file" "differ in paths or modes" \
     "$parity" "$WORK"/final/dist/*.rpm "$WORK/missing.deb"
 
+# ── The packages carry exactly the locked dependencies, as pure Python ───────
+# (Checked on the DEB; the parity check above covers the RPM.)
+contents=$(dpkg-deb -c "$WORK"/final/dist/*.deb | awk '{print $6}')
+locked=$(sed -nE 's/^([A-Za-z0-9_.-]+)==([^ ]+) .*/\1-\2/p' "$ROOT/packaging/requirements.lock" \
+    | tr '[:upper:]' '[:lower:]' | LC_ALL=C sort)
+shipped=$(sed -nE 's|^\./usr/lib/scale-guinstall/vendor/([^/]+)\.dist-info/$|\1|p' <<<"$contents" \
+    | tr '[:upper:]' '[:lower:]' | LC_ALL=C sort)
+[[ -n "$locked" && "$shipped" == "$locked" ]] \
+    || fail "vendored packages differ from requirements.lock: shipped [$shipped] locked [$locked]"
+ok "vendored: $(tr '\n' ' ' <<<"$shipped")"
+if grep -E '\.(so|pyd|pyc)$' <<<"$contents"; then fail "compiled files in the DEB"; fi
+ok "no compiled files"
+
 # ── No build leftovers in the DEB's control area ─────────────────────────────
 ctrl=$(dpkg-deb --ctrl-tarfile "$WORK"/final/dist/*.deb | tar -tf - | sed 's|^\./||' | grep . | LC_ALL=C sort | tr '\n' ' ')
 [[ "$ctrl" == "changelog control postinst postrm prerm " ]] || fail "unexpected DEB control files: $ctrl"

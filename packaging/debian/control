@@ -3,14 +3,14 @@ Version: 1.0.0
 Section: utils
 Priority: optional
 Architecture: all
-Depends: python3 (>= 3.10) | python3.11 | python3.12 | python3.13, python3-venv
-Recommends: python3-pip
+Depends: python3 (>= 3.10) | python3.11 | python3.12 | python3.13 | python3.14
 Maintainer: cdmaestas <12300246+cdmaestas@users.noreply.github.com>
 Homepage: https://github.com/cdmaestas/Scale-GUInstall
 Description: IBM Storage Scale Installation Toolkit GUI backend
  Scale GUInstall provides a web-based GUI for the IBM Storage Scale
  Installation Toolkit (spectrumscale). This package installs the Flask
- backend server that the GUI connects to for live command execution.
+ backend server that the GUI connects to for live command execution, with its
+ Python dependencies, so it installs without network access.
  .
  Open Scale-GUInstall.html in a browser on your workstation, establish
  an SSH tunnel to this node (ssh -L 5001:127.0.0.1:5001 user@this-node),

@@ -19,11 +19,21 @@ import secrets
 import select
 import shlex
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
+
+# Installed packages carry their dependencies in ./vendor (see
+# packaging/build-vendor.sh). Added here rather than through PYTHONPATH, which
+# child processes such as ansible would inherit and import from.
+_VENDOR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
+if os.path.isdir(_VENDOR_DIR):
+    sys.path.insert(0, _VENDOR_DIR)
+    # Leave no __pycache__ behind in a directory the package manager owns.
+    sys.dont_write_bytecode = True
 
 from flask import Flask, Response, jsonify, request, stream_with_context
 

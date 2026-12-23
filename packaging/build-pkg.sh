@@ -7,6 +7,7 @@
 #   ./build-pkg.sh --deb    — DEB only
 #
 # Prerequisites:
+#   Both: Python 3.10+ with venv, and network access (to fetch the locked dependencies)
 #   RPM: rpmbuild  (sudo dnf install rpm-build  OR  sudo apt install rpm)
 #   DEB: dpkg-deb  (sudo apt install dpkg-dev   OR  brew install dpkg)
 #
@@ -47,6 +48,7 @@ cp "$PKG_DIR/scale-guinstall.service"  "$STAGE/scale-guinstall.service"
 cp "$PKG_DIR/scale-guinstall-mmfs.sh"  "$STAGE/scale-guinstall-mmfs.sh"
 cp "$PKG_DIR/enable-ssh-forwarding.sh" "$STAGE/enable-ssh-forwarding.sh"
 gzip -9 -c "$PKG_DIR/scale-guinstall.1" > "$STAGE/scale-guinstall.1.gz"
+"$PKG_DIR/build-vendor.sh" "$STAGE/vendor"
 
 # ── RPM ───────────────────────────────────────────────────────────────────────
 build_rpm() {
@@ -59,7 +61,7 @@ build_rpm() {
     local rpmbuild_root="$PKG_DIR/.rpmbuild"
     mkdir -p "$rpmbuild_root"/{SPECS,SOURCES,BUILD,RPMS,SRPMS}
 
-    cp "$STAGE"/* "$rpmbuild_root/SOURCES/"
+    cp -a "$STAGE"/. "$rpmbuild_root/SOURCES/"
     cp "$PKG_DIR/scale-guinstall.spec" "$rpmbuild_root/SPECS/"
 
     rpmbuild \
@@ -103,6 +105,7 @@ build_deb() {
     cp "$STAGE/README.md"                "$deb_root/$deb_name/usr/share/doc/scale-guinstall/"
     cp "$STAGE/CHANGELOG.md"             "$deb_root/$deb_name/usr/share/doc/scale-guinstall/"
     cp "$STAGE/scale-guinstall.1.gz"     "$deb_root/$deb_name/usr/share/man/man1/"
+    cp -a "$STAGE/vendor"                "$deb_root/$deb_name/usr/lib/scale-guinstall/"
 
     # Set permissions
     chmod 0755 "$deb_root/$deb_name/usr/bin/scale-guinstall"

@@ -150,6 +150,7 @@ jobs:
           shellcheck --severity=warning \
             start.sh \
             packaging/build-pkg.sh \
+            packaging/build-vendor.sh \
             packaging/set-version.sh \
             packaging/test-packages.sh \
             packaging/verify-pkgs.sh \
@@ -302,7 +303,7 @@ jobs:
       - name: Install packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y dpkg-dev rpm debsigs debsig-verify
+          sudo apt-get install -y dpkg-dev rpm debsigs debsig-verify python3-venv
 
       - name: Build and check packages
         run: packaging/test-packages.sh
@@ -315,7 +316,7 @@ jobs:
       - uses: actions/checkout@v4.2.2
 
       - name: Install dpkg-dev
-        run: sudo apt-get install -y dpkg-dev
+        run: sudo apt-get install -y dpkg-dev python3-venv
 
       - name: Build DEB package
         run: ./packaging/build-pkg.sh --deb
@@ -341,7 +342,7 @@ jobs:
       - uses: actions/checkout@v4.2.2
 
       - name: Install rpm-build
-        run: sudo apt-get install -y rpm
+        run: sudo apt-get install -y rpm python3-venv
 
       - name: Build RPM package
         run: ./packaging/build-pkg.sh --rpm
