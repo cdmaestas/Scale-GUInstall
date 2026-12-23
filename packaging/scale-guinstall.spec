@@ -30,7 +30,7 @@ install -d %{buildroot}/usr/share/doc/scale-guinstall
 install -d %{buildroot}/usr/share/man/man1
 install -d %{buildroot}/etc/profile.d
 
-install -m 0755 %{_sourcedir}/scale-server.py      %{buildroot}/usr/lib/scale-guinstall/scale-server.py
+install -m 0644 %{_sourcedir}/scale-server.py      %{buildroot}/usr/lib/scale-guinstall/scale-server.py
 install -m 0644 %{_sourcedir}/Scale-GUInstall.html %{buildroot}/usr/lib/scale-guinstall/Scale-GUInstall.html
 install -m 0644 %{_sourcedir}/help.html            %{buildroot}/usr/lib/scale-guinstall/help.html
 install -m 0755 %{_sourcedir}/scale-guinstall      %{buildroot}/usr/bin/scale-guinstall
