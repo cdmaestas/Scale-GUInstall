@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Packages install without network access.** Flask, waitress and their dependencies now ship inside the RPM and DEB (`/usr/lib/scale-guinstall/vendor`, versions pinned with hashes in `packaging/requirements.lock`). Before, the install scripts ran `pip` against PyPI: offline, the RPM reported success with a server that could not start, and the DEB was left half-configured. The packages no longer depend on `python3-venv` or `pip`. Upgrading removes the old `venv/` (while the service is running it is kept, with a message to restart). Building the packages now needs network access and Python 3.10+.
+
 - **Release packaging:** DEBs are now signed (`debsigs`) and checked with `debsig-verify` before publishing; releases attach `scale-guinstall-debsig-policy.pol`, and the README says how to verify a DEB. The DEB is built with gzip members so it can be signed.
 
 - **Release packaging:** fixed prerelease versions. `v1.4.0-rc.1` was packaged as `1.4.0.rc.1`, which rpm and dpkg sort after `1.4.0`, so the final release would not have upgraded over it. It is now `1.4.0~rc.1`; release filenames keep the tag's form.

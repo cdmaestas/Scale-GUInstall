@@ -10,8 +10,8 @@ for the IBM Storage Scale Installation Toolkit
 .RB ( spectrumscale ),
 served by
 .B waitress
-if it's installed \(em the packaged venv includes it \(em falling back to
-Flask's own development server, with a warning, if it isn't.
+(included in the package), falling back to
+Flask's own development server, with a warning, if it isn't installed.
 .PP
 The server listens on
 .B http://127.0.0.1:5001
@@ -70,9 +70,9 @@ itself at
 Opening this file directly from disk loses the auth token and cannot
 make real backend calls.
 .TP
-.B /usr/lib/scale\-guinstall/venv/
-Python virtual environment containing Flask and waitress, created
-during package installation.
+.B /usr/lib/scale\-guinstall/vendor/
+Flask, waitress and their dependencies, as shipped in the package. The server
+adds this directory to its own import path; the commands it runs do not see it.
 .TP
 .B /var/lib/scale\-guinstall/config.json
 GUI configuration (nodes, NSDs, filesystem, protocols, cluster name,

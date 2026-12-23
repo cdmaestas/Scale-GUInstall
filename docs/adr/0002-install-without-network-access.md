@@ -1,6 +1,6 @@
 # 2. Install without network access
 
-**Status:** Draft. Awaiting a choice between the options below.
+**Status:** Accepted: option A2 (2026-12-23). Implemented.
 
 ## Context
 
@@ -49,7 +49,7 @@ Each was prototyped as a package and installed with networking disabled, then st
 | Prototype size (RPM) | 787 KB | 739 KB | 114 KB + 669 KB bundle | 114 KB |
 | Who ships dependency security fixes | this project | this project | this project | the distro |
 
-## Recommendation
+## Decision
 
 **A2.**
 
@@ -62,15 +62,17 @@ The cost is that dependency security fixes need a new release from this project.
 
 C is worth revisiting if RHEL 9 and Ubuntu below 26.04 stop mattering. Mixing C on some distros with A2 on others would double the test matrix.
 
-## If A2 is chosen
+## Implementation
 
-- `packaging/requirements.lock` with `--require-hashes`, including MarkupSafe's source package.
-- `build-pkg.sh` builds `vendor/` (needs network at build time) and rejects compiled files.
-- Remove the `pip` steps from `%post` and `postinst`; the wrapper selects the interpreter and sets `PYTHONPATH` and `PYTHONDONTWRITEBYTECODE`.
-- **Upgrade from 1.3.0:** remove the old `venv/`, including from a DEB left half-configured. Both upgrade paths need their own tests.
-- A no-network install test for each format in CI.
+- `packaging/requirements.lock` pins the eight dependencies with hashes; `requirements-build.lock` pins the `setuptools` that builds MarkupSafe from source.
+- `packaging/build-vendor.sh` unpacks them at build time and fails on any compiled file. Building needs network access and Python 3.10+.
+- The server adds `vendor/` to its own `sys.path`. The prototype used `PYTHONPATH`, which was rejected: the backend runs `ansible --version` as a direct child, which would have imported the bundled `jinja2`.
+- The wrapper picks a system Python 3.10+. `%post` and `postinst` run no `pip`; they only remove the `venv/` left by 1.3.0 and earlier, and leave it alone, with a message, while the service is running.
+- CI installs both formats with networking disabled (`packaging/test-offline-install.sh`): a fresh install, an upgrade from 1.3.0 in its broken state, and an upgrade under a running service.
 
-## What was tested
+The implementation passed those three on Ubuntu 22.04 and 24.04, Debian 13 and AlmaLinux 8, 9 and 10 (aarch64), and on Ubuntu 24.04 and AlmaLinux 9 on x86_64, ppc64le and s390x (emulated). An upgrade from a 1.3.0 that had installed successfully also worked on Ubuntu 24.04 and AlmaLinux 9.
+
+## What was tested with the prototypes
 
 Offline installs (`docker run --network none`). aarch64 is native; x86_64, ppc64le and s390x are QEMU emulation. Each run records `uname -m` ([matrix](0002-offline-install-evidence/offline-install-matrix.txt)).
 
@@ -87,4 +89,4 @@ A1 and B leave `venv/` behind on removal only because the prototypes have no rem
 
 The prototype and test scripts are in the [evidence folder](0002-offline-install-evidence/). They are throwaway and not part of the build.
 
-Not tested: real RHEL (AlmaLinux stood in), SLES, real ppc64le or s390x hardware (those runs are QEMU emulation), upgrades from 1.3.0, FIPS mode, or a real cluster.
+Not tested at any stage: real RHEL (AlmaLinux stood in), SLES, real ppc64le or s390x hardware, a running systemd service (it was simulated), FIPS mode, or a real cluster.

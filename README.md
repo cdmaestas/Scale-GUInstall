@@ -33,7 +33,7 @@ A single-file web frontend for the IBM Storage Scale Installation Toolkit (`spec
 
 ## Installing via Package (RPM / DEB)
 
-For production installer nodes, use the pre-built packages instead of running from source. The package installs Flask and waitress into a self-contained virtual environment — no manual pip, no cloning, no Python version hunting.
+For production installer nodes, use the pre-built packages instead of running from source. The packages carry Flask, waitress and their dependencies, so they install without network access: no pip, no virtual environment, no cloning.
 
 Download the package from the [GitHub Releases page](https://github.com/cdmaestas/Scale-GUInstall/releases) and install it on the installer node:
 
@@ -74,7 +74,7 @@ debsig-verify scale-guinstall_<version>-1_all.deb
 
 A good package prints `debsig: Verified package from ...` and exits 0. On an air-gapped node, `debsig-verify` and `gpg` have to come from your distribution mirror. DEBs from 1.3.0 and earlier are not signed.
 
-The post-install script automatically creates a virtual environment at `/usr/lib/scale-guinstall/venv` and installs Flask and waitress into it — no additional steps needed.
+Flask, waitress and their dependencies ship in `/usr/lib/scale-guinstall/vendor`, at the versions pinned in `packaging/requirements.lock`. On an air-gapped node, the only thing your package mirror has to provide is Python 3.10+. Upgrading from 1.3.0 or earlier removes the old `venv/`; if the service is running, restart it once no install, deploy or upgrade is in progress (the old `venv/` is kept until then).
 
 Both packages also install `/etc/profile.d/scale-guinstall-mmfs.sh`, which adds `/usr/lpp/mmfs/bin` to `$PATH` so GPFS `mm*` commands work in interactive shells (log out/in or `source /etc/profile.d/scale-guinstall-mmfs.sh` to pick it up). The backend itself always uses full `/usr/lpp/mmfs/bin/...` paths and does not depend on this.
 
@@ -187,8 +187,8 @@ Prepare Software → Node Configuration → Cluster Settings → NSD Storage →
 - **IBM Storage Scale** — Developer Edition (free, up to 12 TB) or licensed. [Download →](https://www.ibm.com/products/storage-scale)
 - **`spectrumscale` toolkit** — installed and accessible (produced by the Prepare Software steps)
 - **Python 3.10+** — required for the setup service and the backend server
-- **Flask 3.x** — `pip install "flask>=3.0,<4"` (backend server only)
-- **waitress 3.x** (recommended) — `pip install "waitress>=3.0,<4"`; the production WSGI server the backend runs under, falls back to Flask's dev server if missing
+- **Flask 3.x** — `pip install "flask>=3.0,<4"` (running from source only; the packages include it)
+- **waitress 3.x** (recommended; included in the packages) — `pip install "waitress>=3.0,<4"`; the production WSGI server the backend runs under, falls back to Flask's dev server if missing
 - **Passwordless sudo** — the backend runs all privileged commands with `sudo -n` (non-interactive); the user running `scale-guinstall` must have `NOPASSWD` sudo rights, or every toolkit and `mm*` command will fail with "sudo is not available without a password"
 - **SSH key-based auth** — from the installer node to all target nodes before running setup
 - **`unzip`** — needed for package extraction (`sudo apt install unzip` / `sudo yum install unzip`)
@@ -370,11 +370,16 @@ Scale-GUInstall/
 ├── docs/screenshots/           # README screenshots
 └── packaging/
     ├── build-pkg.sh            # Builds RPM and DEB packages into dist/
+    ├── build-vendor.sh         # Unpacks the locked dependencies for the packages
+    ├── requirements.lock       # Dependencies the packages ship, pinned with hashes
+    ├── requirements-build.lock # Build-only tool for the above, pinned with hashes
     ├── set-version.sh          # Stamps a release tag into the packaging files
     ├── sign-pkgs.sh            # Signs the RPM and DEB (release only), then verifies them
     ├── verify-pkgs.sh          # Fails unless both are signed with the published key
     ├── check-parity.sh         # Fails unless RPM and DEB install the same paths and modes
     ├── test-packages.sh        # Builds and checks both formats (CI "Package checks")
+    ├── test-offline-install.sh # Install/upgrade/remove with networking off (CI "Offline install")
+    ├── probe_server.py         # Server check used by the offline install test
     ├── RPM-GPG-KEY-scale-guinstall        # Published signing key (both formats)
     ├── scale-guinstall-debsig-policy.pol  # debsig-verify policy for the DEB
     ├── scale-guinstall.spec    # RPM spec
@@ -384,6 +389,8 @@ Scale-GUInstall/
     ├── scale-guinstall.1       # man page source (troff)
     └── debian/                 # DEB control files (control, postinst, prerm, postrm)
 ```
+
+**Updating a bundled dependency:** change its version and hash in `packaging/requirements.lock` (PyPI shows the SHA-256 of each file; use the `py3-none-any` wheel, or the source archive for MarkupSafe). CI audits that file and tests against it. Building packages needs network access and Python 3.10+.
 
 **Developing?** Enable the local git hooks so the CI checks run before each commit and push:
 
