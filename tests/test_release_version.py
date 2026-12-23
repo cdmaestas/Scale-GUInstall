@@ -1,6 +1,7 @@
 """Release plumbing: packaging/set-version.sh stamps a tag into the packaging
 files, and the release notes may only name files that were actually built."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -85,3 +86,17 @@ def test_release_notes_fail_if_they_would_name_a_missing_file(tmp_path):
     assert result.returncode != 0
     assert "not in dist/" in result.stderr
     assert not (tmp_path / "body.md").exists()
+
+
+def test_no_secret_is_interpolated_into_a_workflow_script():
+    """A `${{ secrets.X }}` may only appear as the value of a mapping key
+    (env:/with:), never inside a run: script."""
+    mapping = re.compile(r"^\s*[A-Za-z_][A-Za-z0-9_-]*:\s*\$\{\{\s*secrets\.\w+\s*\}\}\s*$")
+    offenders = [
+        f"{path.name}:{number}: {line.strip()}"
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml"))
+        for number, line in enumerate(path.read_text().splitlines(), 1)
+        if "secrets." in line and not mapping.match(line)
+    ]
+
+    assert not offenders
