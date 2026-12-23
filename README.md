@@ -370,6 +370,13 @@ Scale-GUInstall/
 ├── docs/screenshots/           # README screenshots
 └── packaging/
     ├── build-pkg.sh            # Builds RPM and DEB packages into dist/
+    ├── set-version.sh          # Stamps a release tag into the packaging files
+    ├── sign-pkgs.sh            # Signs the RPM and DEB (release only), then verifies them
+    ├── verify-pkgs.sh          # Fails unless both are signed with the published key
+    ├── check-parity.sh         # Fails unless RPM and DEB install the same paths and modes
+    ├── test-packages.sh        # Builds and checks both formats (CI "Package checks")
+    ├── RPM-GPG-KEY-scale-guinstall        # Published signing key (both formats)
+    ├── scale-guinstall-debsig-policy.pol  # debsig-verify policy for the DEB
     ├── scale-guinstall.spec    # RPM spec
     ├── scale-guinstall.service # systemd unit (installed but not enabled by default)
     ├── scale-guinstall-wrapper # /usr/bin/scale-guinstall installed by package
