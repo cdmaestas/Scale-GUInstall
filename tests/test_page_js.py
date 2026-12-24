@@ -101,6 +101,74 @@ def test_a_completed_stream_is_still_a_success(name):
     assert not any("ended before" in line for line in shown)
 
 
+@pytest.mark.parametrize("name", ["streamToTerminal", "streamToTerminalPost"])
+def test_a_command_refused_as_busy_is_a_failure(name):
+    ok, shown = run_reader(name, sse(("busy", "[BUSY] Another operation"), ("done", "")))
+
+    assert ok is False
+    assert shown == ["[BUSY] Another operation"]
+
+
+def populate(stream, dry_run=False):
+    """Press Populate while the panel still shows an earlier success; the backend answers with `stream`."""
+    return run_js(f"""
+const elements = {{
+  'pop-node': {{ value: 'n1' }}, 'pop-skip-nsd': {{ checked: false }}, 'pop-overwrite': {{ checked: true }},
+  'pop-results': {{ style: {{ display: 'block' }} }},
+}};
+const document = {{ getElementById: id => elements[id] ?? {{ scrollIntoView() {{}} }} }};
+const beginActivity = () => {{}}, endActivity = () => {{}}, updatePopulatePreview = () => {{}};
+const appendToTerminal = () => {{}}, sseTypeToTerminalType = type => type;
+const getBackendUrl = () => 'http://backend';
+const state = {{ dryRun: {json.dumps(dry_run)}, toolkitPath: '/tk' }};
+const sent = [], button = {{ disabled: false }};
+const chunks = [new TextEncoder().encode({json.dumps(stream)})];
+const fetch = async (url, options) => {{
+  if (url.endsWith('/api/ping')) return {{ ok: true }};
+  sent.push(JSON.parse(options.body));
+  return {{ ok: true, body: {{ getReader: () => ({{
+    read: async () => chunks.length ? {{ done: false, value: chunks.shift() }} : {{ done: true }},
+  }}) }} }};
+}};
+{function_source("streamToTerminalPost")}
+{function_source("populateCluster")}
+populateCluster(button).then(() => process.stdout.write(JSON.stringify({{
+  sent, panel: elements['pop-results'].style.display, disabled: button.disabled,
+}})));
+""")
+
+
+def test_populate_runs_for_real_and_then_shows_the_result():
+    page = populate(sse(("success", "[OK]"), ("done", "")))
+
+    assert page["sent"] == [{"toolkit": "/tk", "node": "n1", "skip_nsd": False, "overwrite": True, "dry_run": False}]
+    assert page["panel"] == "block"
+    assert page["disabled"] is False
+
+
+@pytest.mark.parametrize(
+    "stream",
+    [
+        sse(("error", "[ERROR] Toolkit not usable"), ("done", "")),
+        sse(("busy", "[BUSY] Another operation"), ("done", "")),
+        sse(("normal", "importing")),
+    ],
+    ids=["error", "busy", "cut-off"],
+)
+def test_populate_shows_no_success_panel_unless_it_succeeded(stream):
+    page = populate(stream)
+
+    assert page["panel"] == "none"
+    assert page["disabled"] is False
+
+
+def test_a_dry_run_populate_sends_nothing_and_shows_no_success():
+    page = populate("", dry_run=True)
+
+    assert page["sent"] == []
+    assert page["panel"] == "none"
+
+
 def test_every_stream_reader_checks_for_the_done_event():
     readers = len(re.findall(r"response\.body\.getReader\(\)|resp\.body\.getReader\(\)|\.body\.getReader\(\)", HTML))
 

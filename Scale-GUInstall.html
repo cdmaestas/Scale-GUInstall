@@ -4924,7 +4924,7 @@ async function checkPrepareBackend() {
 
 function sseTypeToTerminalType(type) {
   if (type === 'success') return 'success';
-  if (type === 'error')   return 'error';
+  if (type === 'error' || type === 'busy') return 'error';
   if (type === 'info')    return 'info';
   if (type === 'muted' || type === 'warn') return 'muted';
   return 'normal';
@@ -5018,7 +5018,8 @@ async function streamToTerminal(termId, url, onDone, onEvent) {
             _lastFakeNsdPath = msg.line;
             continue;
           }
-          if (msg.type === 'error') sawError = true;
+          // 'busy' means the server refused to start the command.
+          if (msg.type === 'error' || msg.type === 'busy') sawError = true;
           if (onEvent) onEvent(msg.type, msg.line);
           appendToTerminal(termId, msg.line, sseTypeToTerminalType(msg.type));
         }
@@ -5080,7 +5081,8 @@ async function streamToTerminalPost(termId, url, body, onDone) {
             continue;
           }
           if (msg.type === 'done') { if (onDone) onDone(!sawError); return; }
-          if (msg.type === 'error') sawError = true;
+          // 'busy' means the server refused to start the command.
+          if (msg.type === 'error' || msg.type === 'busy') sawError = true;
           appendToTerminal(termId, msg.line, sseTypeToTerminalType(msg.type));
         }
       }
@@ -5878,7 +5880,9 @@ async function populateCluster(btn) {
   if (!node) { alert('Enter a cluster node first'); return; }
   const skipNsd = document.getElementById('pop-skip-nsd')?.checked;
   const termId  = 'pop-terminal';
+  const results = document.getElementById('pop-results');
   updatePopulatePreview();
+  results.style.display = 'none';  // it may still show an earlier run's success
 
   if (state.dryRun) {
     const tp = state.toolkitPath;
@@ -5901,9 +5905,9 @@ async function populateCluster(btn) {
     node,
     skip_nsd:  skipNsd,
     overwrite: document.getElementById('pop-overwrite')?.checked || false,
-  });
+    dry_run:   false,
+  }, ok => { if (ok) results.style.display = 'block'; });
   if (btn) btn.disabled = false;
-  document.getElementById('pop-results').style.display = 'block';
 }
 
 // ===== CHECKS =====
