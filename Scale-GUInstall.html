@@ -4206,28 +4206,28 @@ function updateClusterCmdPreview() {
   if (gbLabel) gbLabel.textContent = grafanaOn   ? 'Enabled' : 'Disabled';
 
   const cmds = [];
-  if (name)  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config gpfs -c ${h(name)}</div>`);
-  if (prof)  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config gpfs -p ${h(prof)}</div>`);
-  if (rsh)   cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config gpfs -r ${h(rsh)}</div>`);
-  if (rcp)   cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config gpfs -rc ${h(rcp)}</div>`);
-  if (ports) cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config gpfs -e ${h(ports)}</div>`);
-  if (gplbinDir) cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config gpfs --gplbin_dir ${h(gplbinDir)}</div>`);
+  if (name)  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config gpfs -c ${h(name)}</div>`);
+  if (prof)  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config gpfs -p ${h(prof)}</div>`);
+  if (rsh)   cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config gpfs -r ${h(rsh)}</div>`);
+  if (rcp)   cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config gpfs -rc ${h(rcp)}</div>`);
+  if (ports) cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config gpfs -e ${h(ports)}</div>`);
+  if (gplbinDir) cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config gpfs --gplbin_dir ${h(gplbinDir)}</div>`);
   // Call Home — always emitted so disable is enforced on every apply, not just on change
-  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} callhome ${callhomeOn ? 'enable' : 'disable'}${callhomeOn ? '' : '  <span style="color:var(--cds-text-disabled)"># always enforced when disabled</span>'}</div>`);
+  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} callhome ${callhomeOn ? 'enable' : 'disable'}${callhomeOn ? '' : '  <span style="color:var(--cds-text-disabled)"># always enforced when disabled</span>'}</div>`);
 
   // Perfmon
-  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config perfmon -r ${perfmonOn ? 'on' : 'off'}</div>`);
+  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config perfmon -r ${perfmonOn ? 'on' : 'off'}</div>`);
 
   // File Audit Logging
   if (fileauditOn) {
     const fsFlag = fileauditFs ? ` --log-fileset ${fileauditFs}` : '';
-    cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} fileauditlogging enable${fsFlag}</div>`);
+    cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} fileauditlogging enable${h(fsFlag)}</div>`);
   } else {
-    cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} fileauditlogging disable</div>`);
+    cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} fileauditlogging disable</div>`);
   }
 
   // Grafana Bridge — always emitted so disable is enforced on every apply, not just on change
-  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} grafanabridge ${grafanaOn ? 'enable' : 'disable'}${grafanaOn ? '' : '  <span style="color:var(--cds-text-disabled)"># always enforced when disabled</span>'}</div>`);
+  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} grafanabridge ${grafanaOn ? 'enable' : 'disable'}${grafanaOn ? '' : '  <span style="color:var(--cds-text-disabled)"># always enforced when disabled</span>'}</div>`);
 
   const el = document.getElementById('cluster-cmd-preview');
   if (el) el.innerHTML = cmds.length > 1 ? cmds.join('') : '<div style="color:#6f6f6f"># Fill in Cluster Name above to generate commands</div>';
@@ -5553,7 +5553,7 @@ function updatePostConfigPreview() {
   const pdFirstNode = pdNodes.split(',')[0].trim() || '<node>';
   const pdPrev = document.getElementById('pc-profiled-preview');
   if (pdPrev) pdPrev.innerHTML =
-    `<div><span class="cmd-prompt">$ </span>sudo ssh ${pdFirstNode} "create /etc/profile.d/gpfs.sh; validate and install /etc/sudoers.d/gpfs-path with ${binpath}"</div>`;
+    `<div><span class="cmd-prompt">$ </span>sudo ssh ${h(pdFirstNode)} "create /etc/profile.d/gpfs.sh; validate and install /etc/sudoers.d/gpfs-path with ${h(binpath)}"</div>`;
 
   // GUI user preview
   const guiUser = document.getElementById('pc-gui-user')?.value.trim() || '<username>';
@@ -5561,7 +5561,7 @@ function updatePostConfigPreview() {
   const guiPass = document.getElementById('pc-gui-pass')?.value ? '********' : '<password>';
   const guiPrev = document.getElementById('pc-guiuser-preview');
   if (guiPrev) guiPrev.innerHTML =
-    `<div><span class="cmd-prompt">$ </span>sudo /usr/lpp/mmfs/gui/cli/mkuser ${guiUser} -g ${guiRole} -p ${guiPass}</div>`;
+    `<div><span class="cmd-prompt">$ </span>sudo /usr/lpp/mmfs/gui/cli/mkuser ${h(guiUser)} -g ${h(guiRole)} -p ${h(guiPass)}</div>`;
 
   // mmchconfig preview
   const mfc = document.getElementById('pc-maxfilestocache')?.value.trim();
@@ -5578,7 +5578,7 @@ function updatePostConfigPreview() {
     if (mbps) pairs.push(`maxMBpS=${mbps}`);
     if (abgpl) pairs.push(`autoBuildGPL=${abgpl}`);
     cfgPrev.innerHTML = pairs.length
-      ? pairs.map(p => `<div><span class="cmd-prompt">$ </span>sudo mmchconfig ${p}</div>`).join('')
+      ? pairs.map(p => `<div><span class="cmd-prompt">$ </span>sudo mmchconfig ${h(p)}</div>`).join('')
       : '<div style="color:#6f6f6f"># Fill in at least one value above</div>';
   }
 
@@ -5586,7 +5586,7 @@ function updatePostConfigPreview() {
   const hi = document.getElementById('pc-health-interval')?.value || 'DEFAULT';
   const hPrev = document.getElementById('pc-health-preview');
   if (hPrev) hPrev.innerHTML =
-    `<div><span class="cmd-prompt">$ </span>sudo mmhealth config interval ${hi}</div>`;
+    `<div><span class="cmd-prompt">$ </span>sudo mmhealth config interval ${h(hi)}</div>`;
 
   // AFM preview
   const proto  = document.getElementById('pc-afm-proto')?.value || 'nfs';
@@ -5606,17 +5606,17 @@ function updatePostConfigPreview() {
     if (proto === 'nfs') {
       const nfsTarget = document.getElementById('pc-afm-nfs-target')?.value.trim() || '<server>:<path>';
       afmPrev.innerHTML =
-        `<div><span class="cmd-prompt">$ </span>sudo mmcrfileset ${afmFs} ${afmFil} --inode-space new</div>` +
-        `<div><span class="cmd-prompt">$ </span>sudo mmafmconfig ${afmFs} ${afmFil} -N ${afmNod} --afm-target nfs://${nfsTarget} --afm-mode ${afmMod}</div>` +
-        `<div><span class="cmd-prompt">$ </span>sudo mmlinkfileset ${afmFs} ${afmFil} -J /ibm/${afmFs}/${afmFil}</div>`;
+        `<div><span class="cmd-prompt">$ </span>sudo mmcrfileset ${h(afmFs)} ${h(afmFil)} --inode-space new</div>` +
+        `<div><span class="cmd-prompt">$ </span>sudo mmafmconfig ${h(afmFs)} ${h(afmFil)} -N ${h(afmNod)} --afm-target nfs://${h(nfsTarget)} --afm-mode ${h(afmMod)}</div>` +
+        `<div><span class="cmd-prompt">$ </span>sudo mmlinkfileset ${h(afmFs)} ${h(afmFil)} -J /ibm/${h(afmFs)}/${h(afmFil)}</div>`;
     } else {
       const s3Url    = document.getElementById('pc-afm-s3-url')?.value.trim() || '<endpoint>';
       const s3Bucket = document.getElementById('pc-afm-s3-bucket')?.value.trim() || '<bucket>';
       const s3Key    = document.getElementById('pc-afm-s3-key')?.value.trim() || '<access-key>';
       afmPrev.innerHTML =
-        `<div><span class="cmd-prompt">$ </span>sudo mmcrfileset ${afmFs} ${afmFil} --inode-space new</div>` +
-        `<div><span class="cmd-prompt">$ </span>sudo mmafmconfig ${afmFs} ${afmFil} -N ${afmNod} --afm-target s3://${s3Url}/${s3Bucket} --afm-mode ${afmMod} -K ${s3Key} -E ********</div>` +
-        `<div><span class="cmd-prompt">$ </span>sudo mmlinkfileset ${afmFs} ${afmFil} -J /ibm/${afmFs}/${afmFil}</div>`;
+        `<div><span class="cmd-prompt">$ </span>sudo mmcrfileset ${h(afmFs)} ${h(afmFil)} --inode-space new</div>` +
+        `<div><span class="cmd-prompt">$ </span>sudo mmafmconfig ${h(afmFs)} ${h(afmFil)} -N ${h(afmNod)} --afm-target s3://${h(s3Url)}/${h(s3Bucket)} --afm-mode ${h(afmMod)} -K ${h(s3Key)} -E ********</div>` +
+        `<div><span class="cmd-prompt">$ </span>sudo mmlinkfileset ${h(afmFs)} ${h(afmFil)} -J /ibm/${h(afmFs)}/${h(afmFil)}</div>`;
     }
   }
 }

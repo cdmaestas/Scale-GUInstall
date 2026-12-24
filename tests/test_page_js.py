@@ -33,6 +33,29 @@ def run_js(script):
     return json.loads(result.stdout)
 
 
+@pytest.mark.parametrize("name", ["updateClusterCmdPreview", "updatePostConfigPreview"])
+def test_command_previews_escape_what_they_show(name):
+    script = f"""
+const HOSTILE = {json.dumps(HOSTILE)};
+const written = [];
+const element = () => ({{
+  value: HOSTILE, checked: true, textContent: '', style: {{}},
+  classList: {{ contains: () => true }},
+  set innerHTML(html) {{ written.push(html); }},
+}});
+const document = {{ getElementById: element }};
+const state = {{ toolkitPath: HOSTILE, nodes: [], nsds: [] }};
+{function_source("h")}
+{function_source(name)}
+{name}();
+process.stdout.write(JSON.stringify(written));
+"""
+    written = run_js(script)
+
+    assert written, "the preview wrote nothing"
+    assert not [html for html in written if "<img" in html]
+
+
 def sse(*messages):
     return "".join(f"data: {json.dumps({'type': kind, 'line': line})}\n\n" for kind, line in messages)
 
