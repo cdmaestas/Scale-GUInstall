@@ -49,6 +49,7 @@ body += f"""
 ```bash
 # Download both files from the release assets, then:
 sudo rpm --import RPM-GPG-KEY-scale-guinstall
+rpm --checksig ./{rpm_name}    # must end "digests signatures OK"
 sudo dnf install ./{rpm_name}
 ```
 

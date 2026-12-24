@@ -37,12 +37,15 @@ For production installer nodes, use the pre-built packages instead of running fr
 
 Download the package from the [GitHub Releases page](https://github.com/cdmaestas/Scale-GUInstall/releases) and install it on the installer node:
 
-**RHEL / CentOS / Fedora — with GPG verification (recommended):**
+**RHEL / CentOS / Fedora — check the signature, then install (recommended):**
 ```bash
 # Download both files from the release assets, then:
 sudo rpm --import RPM-GPG-KEY-scale-guinstall
+rpm --checksig ./scale-guinstall-<version>-1.noarch.rpm
 sudo dnf install ./scale-guinstall-<version>-1.noarch.rpm
 ```
+
+The `rpm --checksig` line is the check, because `dnf` does not verify a local file's signature by default. It must end `digests signatures OK`; `digests OK` alone means the package is not signed.
 
 **RHEL / CentOS / Fedora — skip GPG check (air-gapped or quick install):**
 ```bash
@@ -170,7 +173,7 @@ Prepare Software → Node Configuration → Cluster Settings → NSD Storage →
 | **Cluster Settings** | Set GPFS cluster name, I/O profile, remote shell/copy binaries, port range, GPL binary directory, call home, performance monitoring, file audit logging, and the Grafana Bridge |
 | **NSD Storage** | Discover block devices across all NSD nodes with `lsblk` (size, type, filesystem, mount, in-use detection; only disks ≥ 32 GB by default), multi-select devices and bulk-configure them into NSDs (usage type, auto/manual failure group, storage pool, filesystem, optional `wipefs` format); plus manual add with backup servers, inline edit, and remove |
 | **Filesystem** | Configure GPFS filesystem name, mount point, block size, replication, metadata replication, inodes, and advanced options (quotas, compression, encryption, IAM) |
-| **Protocol Services** | Enable and configure NFS (v3/v4/v4.1), SMB/Samba, Object Storage (Swift), and CES floating IPs |
+| **Protocol Services** | Enable and configure NFS (v3/v4/v4.1), SMB/Samba, S3, and CES floating IPs |
 | **Install & Deploy** | Guided pre-check → install → enable daemon → deploy → verify flow using `spectrumscale install` / `spectrumscale deploy` / `scaleadmd enable` |
 | **Post Configuration** | Set up GPFS PATH, create GUI admin users, tune `mmchconfig` performance parameters (including `autoBuildGPL`), configure health monitoring, NFS core dump collection, and AFM gateways (NFS or S3) |
 | **Populate from Cluster** | CCR status check, then pull an existing cluster's configuration via `spectrumscale config populate` |
