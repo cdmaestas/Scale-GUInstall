@@ -106,3 +106,69 @@ def test_every_stream_reader_checks_for_the_done_event():
 
     assert readers >= 3
     assert HTML.count("ended before the operation reported completion") >= readers
+
+
+def import_config(file_text, live_before):
+    """Run the page's own import on one file; return what the page then says and does."""
+    script = f"""
+const elements = {{}};
+const element = id => elements[id] ??= {{
+  style: {{}}, textContent: '', title: '',
+  classList: {{ toggle(name, on) {{ this[name] = on; }} }},
+}};
+let input;
+const document = {{
+  getElementById: element,
+  querySelectorAll: () => [],
+  createElement: () => (input = {{ click() {{}} }}),
+}};
+class FileReader {{ readAsText(text) {{ this.onload({{ target: {{ result: text }} }}); }} }}
+const alerts = [];
+const alert = text => alerts.push(text);
+const updateNodeDisplay = () => {{}}, updateNSDDisplay = () => {{}}, updateAllPreviews = () => {{}};
+const state = {{ dryRun: true, nodes: [] }};
+{function_source("setDryRunState")}
+{function_source("importConfig")}
+setDryRunState({json.dumps(not live_before)});
+importConfig();
+input.onchange({{ target: {{ files: [{json.dumps(file_text)}] }} }});
+process.stdout.write(JSON.stringify({{
+  dryRun: state.dryRun, nodes: state.nodes, alerts,
+  header: element('header-dry-run-label').textContent,
+  banner: element('dryrun-banner').style.display,
+}}));
+"""
+    return run_js(script)
+
+
+@pytest.mark.parametrize("live_before", [False, True])
+@pytest.mark.parametrize("exported", [{"dryRun": False}, {"dryRun": True}, {}])
+def test_importing_a_config_never_goes_live(exported, live_before):
+    page = import_config(json.dumps({"nodes": ["n1"], **exported}), live_before)
+
+    assert page["nodes"] == ["n1"]
+    assert page["dryRun"] is True
+    assert page["header"] == "Dry Run"
+    assert page["banner"] == "flex"
+
+
+@pytest.mark.parametrize("live_before", [False, True])
+def test_a_rejected_import_leaves_the_mode_as_shown(live_before):
+    page = import_config("not json", live_before)
+
+    assert page["alerts"] == ["Invalid configuration file"]
+    assert page["dryRun"] is not live_before
+    assert page["header"] == ("LIVE" if live_before else "Dry Run")
+
+
+def test_an_exported_config_does_not_carry_the_mode():
+    exported = run_js(f"""
+let link;
+const document = {{ createElement: () => (link = {{ click() {{}} }}) }};
+const state = {{ dryRun: false, nodes: ['n1'] }};
+{function_source("exportConfig")}
+exportConfig();
+process.stdout.write(decodeURIComponent(link.href.split(',').slice(1).join(',')));
+""")
+
+    assert exported == {"nodes": ["n1"]}

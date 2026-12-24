@@ -6045,7 +6045,9 @@ async function testBackendConnection(btn) {
 }
 
 function exportConfig() {
-  const json = JSON.stringify(state, null, 2);
+  // Dry Run is a choice made on this page, not part of the configuration.
+  const { dryRun, ...config } = state;
+  const json = JSON.stringify(config, null, 2);
   const a = document.createElement('a');
   a.href = 'data:application/json,' + encodeURIComponent(json);
   a.download = 'scale-toolkit-config.json';
@@ -6059,10 +6061,14 @@ function importConfig() {
     const reader = new FileReader();
     reader.onload = ev => {
       try {
-        const cfg = JSON.parse(ev.target.result);
+        const { dryRun, ...cfg } = JSON.parse(ev.target.result);
+        // A file must never decide whether commands run for real (files exported
+        // before this was fixed carry dryRun). Every import starts in Dry Run, as
+        // a reload does, and this keeps the header, banner and buttons in step.
+        setDryRunState(true);
         Object.assign(state, cfg);
         updateNodeDisplay(); updateNSDDisplay(); updateAllPreviews();
-        alert('Configuration imported successfully');
+        alert('Configuration imported. Dry Run is on.');
       } catch { alert('Invalid configuration file'); }
     };
     reader.readAsText(e.target.files[0]);

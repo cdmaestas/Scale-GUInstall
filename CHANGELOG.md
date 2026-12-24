@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Safety:** importing a configuration that was exported while live switched the page to live while the header, banner and Settings still said "Dry Run", so the next Run Install ran for real. An import now always turns Dry Run on, and exports no longer contain the mode.
+
 - The release workflow no longer deletes old releases or their tags. It kept the newest 3, counting prereleases, so cutting an rc would have removed the oldest release.
 
 - **Security:** CORS headers now go only to an origin on this server's own port. Any web app on a loopback address could read the page, and with it the auth token. `binpath` for PATH setup must be absolute directories that ordinary users cannot write to, since it is added to sudo's `secure_path` on every node. Host and SSH user names starting with `-` are refused, and command previews escape their values.
