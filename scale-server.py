@@ -1851,6 +1851,7 @@ def _gen_callhome(toolkit, enable, dry_run=False, op=None):
         yield sse_final_status(dry_run, f"[OK] Call Home {action}d.")
     else:
         yield sse("error", f"[ERROR] callhome {action} exited with code {rc}.")
+    return rc == 0
 
 
 def _gen_grafanabridge(toolkit, enable, dry_run=False, op=None):
@@ -1866,6 +1867,7 @@ def _gen_grafanabridge(toolkit, enable, dry_run=False, op=None):
         yield sse_final_status(dry_run, msg)
     else:
         yield sse("error", f"[ERROR] grafanabridge {action} exited with code {rc}.")
+    return rc == 0
 
 
 def _gen_perfmon(toolkit, enable, dry_run=False, op=None):
@@ -1877,12 +1879,13 @@ def _gen_perfmon(toolkit, enable, dry_run=False, op=None):
         yield sse_final_status(dry_run, f"[OK] Performance monitoring {pm_flag}.")
     else:
         yield sse("error", f"[ERROR] config perfmon exited with code {rc}.")
+    return rc == 0
 
 
 def _gen_fileaudit(toolkit, enable, logfs="", dry_run=False, op=None):
     if logfs and not _VALID_GPFS_NAME_RE.fullmatch(logfs):
         yield sse("error", f"[ERROR] Invalid log filesystem name: {logfs!r}")
-        return
+        return False
     if enable:
         cmd = ["sudo", "-n", toolkit, "fileauditlogging", "enable"]
         if logfs:
@@ -1895,6 +1898,7 @@ def _gen_fileaudit(toolkit, enable, logfs="", dry_run=False, op=None):
         yield sse_final_status(dry_run, f"[OK] File audit logging {'enabled' if enable else 'disabled'}.")
     else:
         yield sse("error", f"[ERROR] fileauditlogging exited with code {rc}.")
+    return rc == 0
 
 
 # ---------------------------------------------------------------------------
@@ -2116,6 +2120,10 @@ def stream_apply_cluster_config():
                                        "Wait for it to finish or call check_operation.")
                     return
 
+            # Every step runs even if an earlier one failed, but the operation
+            # only counts as a success if all of them did.
+            failed = []
+
             # config gpfs flags
             for entry in gpfs_flags:
                 flag  = entry.get("flag", "")
@@ -2134,21 +2142,30 @@ def stream_apply_cluster_config():
                     yield sse_final_status(dry_run, f"[OK] config gpfs {flag} completed.")
                 else:
                     yield sse("error", f"[ERROR] config gpfs {flag} exited with code {rc}.")
+                    failed.append(f"config gpfs {flag}")
 
             # callhome
-            yield from _gen_callhome(toolkit, callhome_on, dry_run=dry_run, op=op)
+            if not (yield from _gen_callhome(toolkit, callhome_on, dry_run=dry_run, op=op)):
+                failed.append("callhome")
 
             # perfmon
-            yield from _gen_perfmon(toolkit, perfmon_on, dry_run=dry_run, op=op)
+            if not (yield from _gen_perfmon(toolkit, perfmon_on, dry_run=dry_run, op=op)):
+                failed.append("config perfmon")
 
             # fileaudit
-            yield from _gen_fileaudit(toolkit, fileaudit_on, fileaudit_fs, dry_run=dry_run, op=op)
+            if not (yield from _gen_fileaudit(toolkit, fileaudit_on, fileaudit_fs, dry_run=dry_run, op=op)):
+                failed.append("fileauditlogging")
 
             # grafana bridge
-            yield from _gen_grafanabridge(toolkit, grafanabridge_on, dry_run=dry_run, op=op)
+            if not (yield from _gen_grafanabridge(toolkit, grafanabridge_on, dry_run=dry_run, op=op)):
+                failed.append("grafanabridge")
 
+            if failed:
+                line = f"[ERROR] Cluster configuration finished with failures: {', '.join(failed)}."
+                yield sse("error", line)
+                _append_operation_line(op, line)
             if op:
-                _release_operation(op, "success")
+                _release_operation(op, "error" if failed else "success")
 
         except Exception as exc:
             yield sse("error", f"[ERROR] {exc}")
