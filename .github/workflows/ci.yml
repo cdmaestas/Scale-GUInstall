@@ -326,8 +326,8 @@ jobs:
       matrix:
         image: ["ubuntu:22.04", "ubuntu:24.04", "almalinux:9", "almalinux:10"]
     env:
-      # v1.3.0, the last release that ran pip at install time. By commit, because
-      # the release workflow deletes old tags.
+      # v1.3.0, the last release that ran pip at install time. By commit, so that
+      # moving or deleting a tag cannot change what is tested.
       OLD_RELEASE: c232f4275460de28cd044c369b0c5664c7984419
       IMAGE: ${{ matrix.image }}
     steps:

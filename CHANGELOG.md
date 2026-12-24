@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- The release workflow's cleanup now keeps the newest 3 full releases. Prereleases no longer count towards them, so cutting an rc deletes nothing, and the cleanup never deletes a prerelease.
+- The release workflow no longer deletes old releases or their tags. It kept the newest 3, counting prereleases, so cutting an rc would have removed the oldest release.
 
 - **Security:** CORS headers now go only to an origin on this server's own port. Any web app on a loopback address could read the page, and with it the auth token. `binpath` for PATH setup must be absolute directories that ordinary users cannot write to, since it is added to sudo's `secure_path` on every node. Host and SSH user names starting with `-` are refused, and command previews escape their values.
 
