@@ -91,6 +91,31 @@ def test_grafana_bridge_is_applied_when_the_caller_says(ss, monkeypatch, toolkit
     assert ["grafanabridge", verb] in [cmd[-2:] for cmd in commands]
 
 
+# ── sudo's secure_path on cluster nodes ─────────────────────────────────────
+
+
+@pytest.mark.parametrize("binpath", [
+    ".", "bin", "/usr/lpp/mmfs/bin:.", "/usr/lpp/mmfs/bin:", "/tmp/x", "/var/tmp/x",
+    "/dev/shm/x", "/home/user/bin", "/usr/lpp/../../tmp", "//tmp/x",
+])
+def test_profiled_refuses_directories_that_would_poison_sudo(ss, monkeypatch, binpath):
+    commands = fake_commands(monkeypatch, ss)
+
+    body = post(ss, PROFILED, {"nodes": ["node1"], "binpath": binpath, "dry_run": False})
+
+    assert "Invalid binpath" in body
+    assert commands == []
+
+
+@pytest.mark.parametrize("binpath", ["/usr/lpp/mmfs/bin", "/usr/lpp/mmfs/bin:/opt/tools/bin/"])
+def test_profiled_accepts_absolute_system_directories(ss, monkeypatch, binpath):
+    commands = fake_commands(monkeypatch, ss)
+
+    post(ss, PROFILED, {"nodes": ["node1"], "binpath": binpath, "dry_run": False})
+
+    assert len(commands) == 1
+
+
 # ── other web apps on the same machine must not read the token ──────────────
 
 

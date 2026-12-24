@@ -255,7 +255,7 @@ Dry Run is enabled by default. In this mode every button generates and displays 
 - Node hostnames are validated against a strict regex (`[a-zA-Z0-9._-]`) before use in subprocess arguments or file paths
 - `mmchconfig` values are validated to contain only alphanumeric characters and dots
 - All user-supplied filesystem paths are validated against an allowlist of safe roots (`/tmp`, `/opt`, `/usr`, `/home`, etc.) to prevent path traversal
-- `binpath` inputs for profile.d setup are restricted to safe characters via regex before use in any file operation
+- `binpath` for PATH setup is restricted to safe characters, and every entry must be an absolute directory ordinary users cannot write to, because it is added to sudo's `secure_path`
 - SSH host key checking uses `accept-new` (new hosts accepted once; changed keys rejected) rather than disabling verification entirely
 
 **The server is only needed for live execution.** In Dry Run mode the GUI generates command previews entirely in the browser with no server required.

@@ -2685,6 +2685,23 @@ def stream_format_disk():
 # ---------------------------------------------------------------------------
 
 
+# Ordinary users can create files under these. A deny-list, not a temp-file location.
+_USER_WRITABLE_ROOTS = ("/tmp", "/var/tmp", "/dev/shm", "/home")  # nosec B108
+
+
+def _unsafe_path_entry(binpath):
+    """The first entry of `binpath` that must not go into sudo's secure_path,
+    or None. A relative, empty or user-writable entry would let a local user
+    plant a program that `sudo` then runs as root."""
+    for entry in binpath.split(":"):
+        if not entry.startswith("/") or ".." in entry.split("/"):
+            return entry
+        path = "/" + os.path.normpath(entry).lstrip("/")    # normpath keeps a leading "//"
+        if any(path == root or path.startswith(root + "/") for root in _USER_WRITABLE_ROOTS):
+            return entry
+    return None
+
+
 @app.route("/api/stream/postconfig/profiled", methods=["POST", "OPTIONS"])
 def stream_profiled():
     """
@@ -2708,6 +2725,11 @@ def stream_profiled():
         try:
             if not _SAFE_PATH_RE.fullmatch(binpath):
                 yield sse("error", "[ERROR] Invalid binpath — only alphanumeric characters, '/', '.', '_', '-', and ':' are allowed.")
+                return
+            unsafe = _unsafe_path_entry(binpath)
+            if unsafe is not None:
+                yield sse("error", f"[ERROR] Invalid binpath entry {unsafe!r}: it goes into sudo's secure_path, so it "
+                                   "must be an absolute directory that ordinary users cannot write to.")
                 return
             if not nodes:
                 yield sse("error", "[ERROR] At least one node is required.")
