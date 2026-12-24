@@ -30,6 +30,9 @@ rpm --dbpath "$work/rpmdb" --import "$pubkey"
 for f in "${rpms[@]}"; do
     out=$(LC_ALL=C rpm --dbpath "$work/rpmdb" --checksig "$f" 2>&1) || fail "$out"
     [[ "$out" == *": digests signatures OK" ]] || fail "not signed: $out"
+    # rpm 6 also accepts signatures that EL8 and EL9 cannot see. They read these tags.
+    sig=$(rpm --dbpath "$work/rpmdb" -qp --qf '%|RSAHEADER?{y}|%|DSAHEADER?{y}|' "$f")
+    [[ -n "$sig" ]] || fail "$f has no signature that rpm 4 (EL8, EL9) can read"
     echo "OK: $out"
 done
 

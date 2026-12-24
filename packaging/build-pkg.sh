@@ -77,8 +77,10 @@ build_rpm() {
     cp -a "$STAGE"/. "$rpmbuild_root/SOURCES/"
     cp "$PKG_DIR/scale-guinstall.spec" "$rpmbuild_root/SPECS/"
 
+    # rpm 6 builds format 6 by default. Signed, that looks unsigned to rpm 4 (EL8, EL9).
     rpmbuild \
         --define "_topdir $rpmbuild_root" \
+        --define "_rpmformat 4" \
         --define "_version $VERSION" \
         --define "_release $RELEASE" \
         -bb "$rpmbuild_root/SPECS/scale-guinstall.spec"
