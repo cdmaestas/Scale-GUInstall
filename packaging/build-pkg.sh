@@ -28,8 +28,21 @@ for arg in "$@"; do
     case "$arg" in
         --rpm) BUILD_DEB=false ;;
         --deb) BUILD_RPM=false ;;
+        *) echo "ERROR: unknown argument '$arg' (use --rpm or --deb)" >&2; exit 2 ;;
     esac
 done
+
+# A format asked for by name must be buildable. By default build what the host
+# can, but never nothing.
+fail() { echo "ERROR: $*" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+[[ "$BUILD_RPM" == "true" || "$BUILD_DEB" == "true" ]] || fail "--rpm and --deb exclude each other"
+if [[ "$BUILD_DEB" == "false" ]] && ! have rpmbuild; then fail "rpmbuild not found (sudo dnf install rpm-build)"; fi
+if [[ "$BUILD_RPM" == "false" ]] && ! have dpkg-deb; then fail "dpkg-deb not found (sudo apt install dpkg-dev)"; fi
+have rpmbuild || have dpkg-deb || fail "neither rpmbuild nor dpkg-deb found, so nothing can be built"
+
+# Directory modes in the packages must not depend on the build host's umask.
+umask 022
 
 mkdir -p "$DIST"
 
@@ -70,7 +83,7 @@ build_rpm() {
         --define "_release $RELEASE" \
         -bb "$rpmbuild_root/SPECS/scale-guinstall.spec"
 
-    find "$rpmbuild_root/RPMS" -name "*.rpm" -exec cp {} "$DIST/" \;
+    cp "$rpmbuild_root"/RPMS/*/*.rpm "$DIST/"    # "find -exec" would hide a failed copy
     echo "    RPM: $(ls "$DIST/"*.rpm 2>/dev/null | tail -1)"
     rm -rf "$rpmbuild_root"
 }

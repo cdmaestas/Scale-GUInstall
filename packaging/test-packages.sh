@@ -45,7 +45,7 @@ build() {
     [[ -f "${made[0]}" && -f "${made[1]}" ]] || { cat "$dir/build.log" >&2; fail "$2 did not produce an RPM and a DEB"; }
 }
 
-build rc    9.9.0-rc.1
+(umask 077 && build rc 9.9.0-rc.1)    # a hardened build host must not change modes
 build final 9.9.0
 
 # ── A release candidate must upgrade to the final release ────────────────────
@@ -91,6 +91,11 @@ shipped=$(sed -nE 's|^\./usr/lib/scale-guinstall/vendor/([^/]+)\.dist-info/$|\1|
 ok "vendored: $(tr '\n' ' ' <<<"$shipped")"
 if grep -E '\.(so|pyd|pyc)$' <<<"$contents"; then fail "compiled files in the DEB"; fi
 ok "no compiled files"
+
+# ── Directory modes do not depend on the build host's umask ──────────────────
+closed=$(dpkg-deb -c "$WORK"/rc/dist/*.deb | awk '$1 ~ /^d/ && $1 != "drwxr-xr-x" {print $1, $6}')
+[[ -z "$closed" ]] || fail "directories built under umask 077 are not 0755: $closed"
+ok "directories are 0755 even when built under umask 077"
 
 # ── No build leftovers in the DEB's control area ─────────────────────────────
 ctrl=$(dpkg-deb --ctrl-tarfile "$WORK"/final/dist/*.deb | tar -tf - | sed 's|^\./||' | grep . | LC_ALL=C sort | tr '\n' ' ')
