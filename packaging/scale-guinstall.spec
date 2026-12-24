@@ -63,10 +63,15 @@ if [ -d "$VENV" ]; then
 fi
 
 %preun
-# Stop and disable the service if it's running before removal
+# Stop and disable the service before removal. One that will not stop blocks it.
+set -e
 if [ $1 -eq 0 ]; then
-    systemctl stop scale-guinstall 2>/dev/null || true
-    systemctl disable scale-guinstall 2>/dev/null || true
+    if systemctl is-active --quiet scale-guinstall 2>/dev/null; then
+        systemctl stop scale-guinstall
+    fi
+    if systemctl is-enabled --quiet scale-guinstall 2>/dev/null; then
+        systemctl disable scale-guinstall
+    fi
     # Left by releases up to 1.3.0. Removed before rpm removes the files, so
     # that the directory is empty by then.
     rm -rf /usr/lib/scale-guinstall/venv

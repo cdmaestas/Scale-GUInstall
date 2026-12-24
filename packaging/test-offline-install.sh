@@ -121,6 +121,16 @@ case $scenario in
         grep -q 'still running the previous version' install.log || { cat install.log >&2; fail "no restart notice"; }
         [[ -d $venv ]] || fail "the venv was removed under a running service"
         ok "keeps the old venv while the service runs, and says so"
+        # A service that cannot be stopped must block removal, not be ignored.
+        printf '#!/bin/sh\n[ "$1" = stop ] && exit 1\nexit 0\n' >/usr/bin/systemctl
+        if [[ $fmt == deb ]]; then
+            if dpkg -r scale-guinstall >remove.log 2>&1; then fail "removed although the service did not stop"; fi
+        elif rpm -e scale-guinstall >remove.log 2>&1; then
+            fail "removed although the service did not stop"
+        fi
+        [[ -f /usr/lib/scale-guinstall/scale-server.py ]] || fail "files removed from under a running service"
+        ok "refuses removal while the service cannot be stopped"
+        printf '#!/bin/sh\nexit 0\n' >/usr/bin/systemctl
         remove
         ;;
     *) fail "unknown scenario" ;;
