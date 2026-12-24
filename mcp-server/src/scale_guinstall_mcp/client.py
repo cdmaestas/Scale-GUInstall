@@ -70,6 +70,14 @@ def parse_sse_events(text: str) -> list[SSEEvent]:
     return events
 
 
+def _require_done(events: list[SSEEvent]) -> list[SSEEvent]:
+    """Every backend stream ends with a `done` event, so one without it was cut
+    short and must not read like a finished operation."""
+    if not any(event.type == "done" for event in events):
+        events.append(SSEEvent(type="error", line="[ERROR] The stream ended before the operation reported completion."))
+    return events
+
+
 @dataclass
 class ScaleBackendClient:
     base_url: str = field(default_factory=lambda: os.environ.get("SCALE_BACKEND_URL", _DEFAULT_BASE_URL))
@@ -153,11 +161,11 @@ class ScaleBackendClient:
         server.py's start_stream() for the fire-and-forget path used by
         long-running mutating tools."""
         resp = await self._request("GET", path, params=params)
-        return parse_sse_events(resp.text)
+        return _require_done(parse_sse_events(resp.text))
 
     async def post_sse(self, path: str, json_body: dict | None = None) -> list[SSEEvent]:
         resp = await self._request("POST", path, json=json_body or {})
-        return parse_sse_events(resp.text)
+        return _require_done(parse_sse_events(resp.text))
 
     async def open_stream(
         self, method: str, path: str, params: dict | None = None, json_body: dict | None = None

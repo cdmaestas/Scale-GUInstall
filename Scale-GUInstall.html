@@ -3538,6 +3538,7 @@ async function listAllDevices(btn) {
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
       let buf = '';
+      let sawDone = false;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -3555,11 +3556,17 @@ async function listAllDevices(btn) {
             term.appendChild(badDiv);
             continue;
           }
-          if (msg.type === 'done') continue;
+          if (msg.type === 'done') { sawDone = true; continue; }
           if (msg.type === 'devices') {
             try {
               JSON.parse(msg.line).forEach(d => allDevices.push({ ...d, node }));
-            } catch (e) {
+              if (!sawDone) {
+        const badDiv = document.createElement('div');
+        badDiv.className = 'terminal-line error';
+        badDiv.textContent = `[ERROR] ${node}: The stream ended before the operation reported completion — check its status before going on.`;
+        term.appendChild(badDiv);
+      }
+    } catch (e) {
               console.warn(`Could not parse device list from ${node}:`, e.message);
               const badDiv = document.createElement('div');
               badDiv.className = 'terminal-line error';
@@ -5041,6 +5048,9 @@ async function streamToTerminal(termId, url, onDone, onEvent) {
           appendToTerminal(termId, msg.line, sseTypeToTerminalType(msg.type));
         }
       }
+      // Every endpoint ends with 'done', which returns above.
+      appendToTerminal(termId, '[ERROR] The stream ended before the operation reported completion — check its status before going on.', 'error');
+      sawError = true;
     } catch (err) {
       appendToTerminal(termId, `[ERROR] Stream interrupted: ${err.message}`, 'error');
       sawError = true;
@@ -5099,6 +5109,9 @@ async function streamToTerminalPost(termId, url, body, onDone) {
           appendToTerminal(termId, msg.line, sseTypeToTerminalType(msg.type));
         }
       }
+      // Every endpoint ends with 'done', which returns above.
+      appendToTerminal(termId, '[ERROR] The stream ended before the operation reported completion — check its status before going on.', 'error');
+      sawError = true;
     } catch (err) {
       appendToTerminal(termId, `[ERROR] Stream interrupted: ${err.message}`, 'error');
       sawError = true;
@@ -5175,6 +5188,7 @@ async function runPrepare(phase, btn) {
     try {
       const res = await fetch(`${getBackendUrl()}/api/stream/check-ansible`);
       const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      let sawDone = false;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -5186,6 +5200,7 @@ async function runPrepare(phase, btn) {
             if (!line.startsWith('data:')) continue;
             try {
               const ev = JSON.parse(line.slice(5));
+              if (ev.type === 'done') sawDone = true;
               if (ev.type === 'ansible-compat') {
                 document.getElementById('ansible-version-warning').style.display =
                   ev.line === 'ok' || ev.line === 'missing' ? 'none' : 'block';
@@ -5193,11 +5208,12 @@ async function runPrepare(phase, btn) {
                 appendToTerminal(termId, ev.line, ev.type);
               }
             } catch (e) {
-              console.warn('Could not parse ansible-check SSE line:', e.message);
+              appendToTerminal(termId, `[ERROR] Malformed event from backend: ${line.slice(0, 200)}`, 'error');
             }
           }
         }
       }
+      if (!sawDone) appendToTerminal(termId, '[ERROR] The stream ended before the operation reported completion — check its status before going on.', 'error');
     } catch (err) {
       appendToTerminal(termId, `[ERROR] ${err}`, 'error');
     }
