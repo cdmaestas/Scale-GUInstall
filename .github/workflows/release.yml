@@ -75,13 +75,15 @@ jobs:
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
 
-      - name: Delete old releases (keep newest 3)
+      - name: Delete old releases (keep newest 3, prereleases aside)
         shell: bash    # pipefail: a failed listing must fail the step
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # List all releases sorted newest-first, skip the first 3, delete the rest
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
+          # Sort full releases newest-first, skip the first 3, delete the rest.
+          # Prereleases are neither counted nor deleted: an rc must not push a
+          # release (and its tag) off the list.
+          gh release list --repo "$GITHUB_REPOSITORY" --exclude-pre-releases --limit 100 --json tagName,createdAt \
             --jq 'sort_by(.createdAt) | reverse | .[3:] | .[].tagName' \
           | while read -r tag; do
               echo "Deleting release $tag"

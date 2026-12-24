@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The release workflow's cleanup now keeps the newest 3 full releases. Prereleases no longer count towards them, so cutting an rc deletes nothing, and the cleanup never deletes a prerelease.
+
 - **Security:** CORS headers now go only to an origin on this server's own port. Any web app on a loopback address could read the page, and with it the auth token. `binpath` for PATH setup must be absolute directories that ordinary users cannot write to, since it is added to sudo's `secure_path` on every node. Host and SSH user names starting with `-` are refused, and command previews escape their values.
 
 - **Behavior changes from the hardening review.** `apply-cluster-config` marks its operation as an error when any step fails (it reported success), and no longer runs `grafanabridge disable` for a caller that does not send `grafana_bridge`; the MCP tool `start_cluster_config_apply` gains that argument. The page and the MCP client treat a stream that ends without `done` as a failure. Removing the package fails if the service cannot be stopped. `build-pkg.sh` fails on a missing packaging tool or an unknown argument, and builds correctly under a restrictive umask.

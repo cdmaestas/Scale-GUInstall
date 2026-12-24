@@ -1,10 +1,12 @@
 """Release plumbing: packaging/set-version.sh stamps a tag into the packaging
 files, and the release notes may only name files that were actually built."""
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -117,3 +119,60 @@ def test_release_steps_with_a_pipeline_fail_when_any_part_fails():
 
     assert piped, "no piped step found"
     assert all("shell: bash" in step for step in piped)
+
+
+FAKE_GH = """#!/usr/bin/env python3
+import json, os, subprocess, sys
+args, releases = sys.argv[1:], json.loads(os.environ["FAKE_RELEASES"])
+if args[:2] == ["release", "list"]:
+    if "--exclude-pre-releases" in args:
+        releases = [r for r in releases if not r["isPrerelease"]]
+    query = args[args.index("--jq") + 1]
+    subprocess.run(["jq", "-r", query], input=json.dumps(releases), text=True, check=True)
+elif args[:2] == ["release", "delete"]:
+    with open(os.environ["DELETED"], "a") as log:
+        print(args[2], file=log)
+else:
+    sys.exit(f"unexpected gh call: {args}")
+"""
+
+
+def run_cleanup(tmp_path, tags):
+    """Run the workflow's own cleanup script against a fake `gh` holding `tags`
+    (oldest first) and return the tags it deleted."""
+    if shutil.which("jq") is None:
+        if os.environ.get("CI"):
+            pytest.fail("jq is required to test the release cleanup step")
+        pytest.skip("jq is not installed")
+    workflow = (ROOT / ".github/workflows/release.yml").read_text()
+    step = workflow[workflow.index("      - name: Delete old releases"):]
+    script = textwrap.dedent(step[step.index("run: |\n") + len("run: |\n"):])
+    gh = tmp_path / "gh"
+    gh.write_text(FAKE_GH)
+    gh.chmod(0o755)
+    releases = [
+        {"tagName": tag, "createdAt": f"2026-01-{day:02d}T00:00:00Z", "isPrerelease": "-" in tag}
+        for day, tag in enumerate(tags, 1)
+    ]
+    env = {
+        **os.environ,
+        "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+        "FAKE_RELEASES": json.dumps(releases),
+        "DELETED": str(tmp_path / "deleted"),
+        "GITHUB_REPOSITORY": "example/repo",
+    }
+    subprocess.run(["bash", "-eo", "pipefail", "-c", script], env=env, check=True, capture_output=True, timeout=60)
+    deleted = tmp_path / "deleted"
+    return deleted.read_text().split() if deleted.exists() else []
+
+
+THREE = ["v1.1.0", "v1.2.0", "v1.3.0"]
+
+
+def test_release_candidates_do_not_push_out_releases(tmp_path):
+    assert run_cleanup(tmp_path, [*THREE, "v1.4.0-rc.1", "v1.4.0-rc.2"]) == []
+
+
+def test_only_the_oldest_release_beyond_three_is_deleted(tmp_path):
+    """Release candidates are never deleted by the cleanup."""
+    assert run_cleanup(tmp_path, [*THREE, "v1.4.0-rc.1", "v1.4.0"]) == ["v1.1.0"]
