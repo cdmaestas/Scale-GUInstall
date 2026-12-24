@@ -76,6 +76,7 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
 
       - name: Delete old releases (keep newest 3)
+        shell: bash    # pipefail: a failed listing must fail the step
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

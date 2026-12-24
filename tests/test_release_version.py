@@ -100,3 +100,20 @@ def test_no_secret_is_interpolated_into_a_workflow_script():
     ]
 
     assert not offenders
+
+
+def test_the_man_page_is_stamped_with_the_version(pkg):
+    assert stamp(pkg, "1.4.0-rc.1").returncode == 0
+
+    title = (pkg / "scale-guinstall.1").read_text().splitlines()[0]
+    assert '"1.4.0~rc.1"' in title
+
+
+def test_release_steps_with_a_pipeline_fail_when_any_part_fails():
+    """GitHub's default shell is "bash -e": without pipefail, a failing command
+    on the left of a pipe goes unnoticed. "shell: bash" turns pipefail on."""
+    steps = (ROOT / ".github/workflows/release.yml").read_text().split("\n      - ")
+    piped = [step for step in steps if "| while" in step]
+
+    assert piped, "no piped step found"
+    assert all("shell: bash" in step for step in piped)
