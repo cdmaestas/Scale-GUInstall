@@ -33,16 +33,19 @@ A single-file web frontend for the IBM Storage Scale Installation Toolkit (`spec
 
 ## Installing via Package (RPM / DEB)
 
-For production installer nodes, use the pre-built packages instead of running from source. The package installs Flask and waitress into a self-contained virtual environment — no manual pip, no cloning, no Python version hunting.
+For production installer nodes, use the pre-built packages instead of running from source. The packages carry Flask, waitress and their dependencies, so they install without network access: no pip, no virtual environment, no cloning.
 
 Download the package from the [GitHub Releases page](https://github.com/cdmaestas/Scale-GUInstall/releases) and install it on the installer node:
 
-**RHEL / CentOS / Fedora — with GPG verification (recommended):**
+**RHEL / CentOS / Fedora — check the signature, then install (recommended):**
 ```bash
 # Download both files from the release assets, then:
 sudo rpm --import RPM-GPG-KEY-scale-guinstall
+rpm --checksig ./scale-guinstall-<version>-1.noarch.rpm
 sudo dnf install ./scale-guinstall-<version>-1.noarch.rpm
 ```
+
+The `rpm --checksig` line is the check, because `dnf` does not verify a local file's signature by default. It must end `digests signatures OK`; `digests OK` alone means the package is not signed.
 
 **RHEL / CentOS / Fedora — skip GPG check (air-gapped or quick install):**
 ```bash
@@ -59,7 +62,22 @@ sudo dnf install --nogpgcheck ./scale-guinstall-<version>-1.noarch.rpm
 sudo apt install ./scale-guinstall_<version>-1_all.deb
 ```
 
-The post-install script automatically creates a virtual environment at `/usr/lib/scale-guinstall/venv` and installs Flask and waitress into it — no additional steps needed.
+#### Verifying the DEB signature
+
+`apt` does not check a local package's signature. To check it, download the `.deb`, `RPM-GPG-KEY-scale-guinstall` and `scale-guinstall-debsig-policy.pol` from the release, then:
+
+```bash
+sudo apt install debsig-verify gpg
+FPR=8CA2C904723ADD47434C8D660F416B32A70F7FBE
+sudo mkdir -p /usr/share/debsig/keyrings/$FPR /etc/debsig/policies/$FPR
+gpg --dearmor < RPM-GPG-KEY-scale-guinstall | sudo tee /usr/share/debsig/keyrings/$FPR/debsig.gpg > /dev/null
+sudo cp scale-guinstall-debsig-policy.pol /etc/debsig/policies/$FPR/generic.pol
+debsig-verify scale-guinstall_<version>-1_all.deb
+```
+
+A good package prints `debsig: Verified package from ...` and exits 0. On an air-gapped node, `debsig-verify` and `gpg` have to come from your distribution mirror. DEBs from 1.3.0 and earlier are not signed.
+
+Flask, waitress and their dependencies ship in `/usr/lib/scale-guinstall/vendor`, at the versions pinned in `packaging/requirements.lock`. On an air-gapped node, the only thing your package mirror has to provide is Python 3.10+. Upgrading from 1.3.0 or earlier removes the old `venv/`; if the service is running, restart it once no install, deploy or upgrade is in progress (the old `venv/` is kept until then).
 
 Both packages also install `/etc/profile.d/scale-guinstall-mmfs.sh`, which adds `/usr/lpp/mmfs/bin` to `$PATH` so GPFS `mm*` commands work in interactive shells (log out/in or `source /etc/profile.d/scale-guinstall-mmfs.sh` to pick it up). The backend itself always uses full `/usr/lpp/mmfs/bin/...` paths and does not depend on this.
 
@@ -155,7 +173,7 @@ Prepare Software → Node Configuration → Cluster Settings → NSD Storage →
 | **Cluster Settings** | Set GPFS cluster name, I/O profile, remote shell/copy binaries, port range, GPL binary directory, call home, performance monitoring, file audit logging, and the Grafana Bridge |
 | **NSD Storage** | Discover block devices across all NSD nodes with `lsblk` (size, type, filesystem, mount, in-use detection; only disks ≥ 32 GB by default), multi-select devices and bulk-configure them into NSDs (usage type, auto/manual failure group, storage pool, filesystem, optional `wipefs` format); plus manual add with backup servers, inline edit, and remove |
 | **Filesystem** | Configure GPFS filesystem name, mount point, block size, replication, metadata replication, inodes, and advanced options (quotas, compression, encryption, IAM) |
-| **Protocol Services** | Enable and configure NFS (v3/v4/v4.1), SMB/Samba, Object Storage (Swift), and CES floating IPs |
+| **Protocol Services** | Enable and configure NFS (v3/v4/v4.1), SMB/Samba, S3, and CES floating IPs |
 | **Install & Deploy** | Guided pre-check → install → enable daemon → deploy → verify flow using `spectrumscale install` / `spectrumscale deploy` / `scaleadmd enable` |
 | **Post Configuration** | Set up GPFS PATH, create GUI admin users, tune `mmchconfig` performance parameters (including `autoBuildGPL`), configure health monitoring, NFS core dump collection, and AFM gateways (NFS or S3) |
 | **Populate from Cluster** | CCR status check, then pull an existing cluster's configuration via `spectrumscale config populate` |
@@ -172,8 +190,8 @@ Prepare Software → Node Configuration → Cluster Settings → NSD Storage →
 - **IBM Storage Scale** — Developer Edition (free, up to 12 TB) or licensed. [Download →](https://www.ibm.com/products/storage-scale)
 - **`spectrumscale` toolkit** — installed and accessible (produced by the Prepare Software steps)
 - **Python 3.10+** — required for the setup service and the backend server
-- **Flask 3.x** — `pip install "flask>=3.0,<4"` (backend server only)
-- **waitress 3.x** (recommended) — `pip install "waitress>=3.0,<4"`; the production WSGI server the backend runs under, falls back to Flask's dev server if missing
+- **Flask 3.x** — `pip install "flask>=3.0,<4"` (running from source only; the packages include it)
+- **waitress 3.x** (recommended; included in the packages) — `pip install "waitress>=3.0,<4"`; the production WSGI server the backend runs under, falls back to Flask's dev server if missing
 - **Passwordless sudo** — the backend runs all privileged commands with `sudo -n` (non-interactive); the user running `scale-guinstall` must have `NOPASSWD` sudo rights, or every toolkit and `mm*` command will fail with "sudo is not available without a password"
 - **SSH key-based auth** — from the installer node to all target nodes before running setup
 - **`unzip`** — needed for package extraction (`sudo apt install unzip` / `sudo yum install unzip`)
@@ -233,14 +251,14 @@ Dry Run is enabled by default. In this mode every button generates and displays 
 **Security properties:**
 - Binds to `127.0.0.1` only — not reachable from the network
 - Every API call requires a per-process auth token, generated fresh at startup and injected into the page when the server serves it — a page opened any other way (e.g. as a local `file://`) can preview commands in Dry Run but gets a 401 on every real backend call
-- Requests are accepted only when the `Host` header is exactly `localhost`, `127.0.0.1` or `::1` (anything else gets a `421`), and CORS headers are sent only for `http` origins with one of those exact hostnames — look-alikes such as `localhost.evil.com` are refused. This closes DNS rebinding and keeps a hostile web page from reading the token out of the served HTML. Set `SCALE_GUINSTALL_ALLOWED_HOSTS` (comma-separated hostnames) only if you have an unusual port-forward setup that reaches the server under another name
+- Requests are accepted only when the `Host` header is exactly `localhost`, `127.0.0.1` or `::1` (anything else gets a `421`), and CORS headers are sent only for `http` origins with one of those exact hostnames and this server's own port — look-alikes such as `localhost.evil.com` are refused. This closes DNS rebinding and keeps a hostile web page from reading the token out of the served HTML. Set `SCALE_GUINSTALL_ALLOWED_HOSTS` (comma-separated hostnames) only if you have an unusual port-forward setup that reaches the server under another name
 - Credentials (GUI user passwords, S3 secret keys) are sent in POST request bodies, never in URLs or query strings
 - All executed commands are explicit and allowlisted — no generic shell execution endpoint
 - `config gpfs` flags are validated against an explicit allowlist — unrecognised flags are rejected before reaching the subprocess
-- Node hostnames are validated against a strict regex (`[a-zA-Z0-9._-]`) before use in subprocess arguments or file paths
+- Node hostnames and SSH users are validated against a strict regex (`[a-zA-Z0-9._-]`, not starting with `-`) before use in subprocess arguments or file paths
 - `mmchconfig` values are validated to contain only alphanumeric characters and dots
 - All user-supplied filesystem paths are validated against an allowlist of safe roots (`/tmp`, `/opt`, `/usr`, `/home`, etc.) to prevent path traversal
-- `binpath` inputs for profile.d setup are restricted to safe characters via regex before use in any file operation
+- `binpath` for PATH setup is restricted to safe characters, and every entry must be an absolute directory ordinary users cannot write to, because it is added to sudo's `secure_path`
 - SSH host key checking uses `accept-new` (new hosts accepted once; changed keys rejected) rather than disabling verification entirely
 
 **The server is only needed for live execution.** In Dry Run mode the GUI generates command previews entirely in the browser with no server required.
@@ -355,6 +373,18 @@ Scale-GUInstall/
 ├── docs/screenshots/           # README screenshots
 └── packaging/
     ├── build-pkg.sh            # Builds RPM and DEB packages into dist/
+    ├── build-vendor.sh         # Unpacks the locked dependencies for the packages
+    ├── requirements.lock       # Dependencies the packages ship, pinned with hashes
+    ├── requirements-build.lock # Build-only tool for the above, pinned with hashes
+    ├── set-version.sh          # Stamps a release tag into the packaging files
+    ├── sign-pkgs.sh            # Signs the RPM and DEB (release only), then verifies them
+    ├── verify-pkgs.sh          # Fails unless both are signed with the published key
+    ├── check-parity.sh         # Fails unless RPM and DEB install the same paths and modes
+    ├── test-packages.sh        # Builds and checks both formats (CI "Package checks")
+    ├── test-offline-install.sh # Install/upgrade/remove with networking off (CI "Offline install")
+    ├── probe_server.py         # Server check used by the offline install test
+    ├── RPM-GPG-KEY-scale-guinstall        # Published signing key (both formats)
+    ├── scale-guinstall-debsig-policy.pol  # debsig-verify policy for the DEB
     ├── scale-guinstall.spec    # RPM spec
     ├── scale-guinstall.service # systemd unit (installed but not enabled by default)
     ├── scale-guinstall-wrapper # /usr/bin/scale-guinstall installed by package
@@ -362,6 +392,8 @@ Scale-GUInstall/
     ├── scale-guinstall.1       # man page source (troff)
     └── debian/                 # DEB control files (control, postinst, prerm, postrm)
 ```
+
+**Updating a bundled dependency:** change its version and hash in `packaging/requirements.lock` (PyPI shows the SHA-256 of each file; use the `py3-none-any` wheel, or the source archive for MarkupSafe). CI audits that file and tests against it. Building packages needs network access and Python 3.10+.
 
 **Developing?** Enable the local git hooks so the CI checks run before each commit and push:
 

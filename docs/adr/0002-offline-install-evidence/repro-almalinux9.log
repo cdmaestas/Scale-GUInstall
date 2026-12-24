@@ -1,0 +1,56 @@
+### network: socket.gaierror: [Errno -2] Name or service not known
+### dnf install ./scale-guinstall-1.0.0-1.noarch.rpm
+Dependencies resolved.
+================================================================================
+ Package                Architecture  Version         Repository           Size
+================================================================================
+Installing:
+ scale-guinstall        noarch        1.0.0-1         @commandline        152 k
+
+Transaction Summary
+================================================================================
+Install  1 Package
+
+Total size: 152 k
+Installed size: 611 k
+Downloading Packages:
+Running transaction check
+Transaction check succeeded.
+Running transaction test
+Transaction test succeeded.
+Running transaction
+  Preparing        :                                                        1/1 
+  Installing       : scale-guinstall-1.0.0-1.noarch                         1/1 
+  Running scriptlet: scale-guinstall-1.0.0-1.noarch                         1/1 
+scale-guinstall: creating virtual environment with python3.11...
+WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xf3fa1b1de010>: Failed to establish a new connection: [Errno -2] Name or service not known')': /simple/pip/
+WARNING: Retrying (Retry(total=3, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xf3fa1b1debd0>: Failed to establish a new connection: [Errno -2] Name or service not known')': /simple/pip/
+WARNING: Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xf3fa1b1df250>: Failed to establish a new connection: [Errno -2] Name or service not known')': /simple/pip/
+WARNING: Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xf3fa1b1dffd0>: Failed to establish a new connection: [Errno -2] Name or service not known')': /simple/pip/
+WARNING: Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xf3fa1b153a90>: Failed to establish a new connection: [Errno -2] Name or service not known')': /simple/pip/
+WARNING: There was an error checking the latest version of pip.
+WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xfb0f8435fc50>: Failed to establish a new connection: [Errno -2] Name or service not known')': /simple/flask/
+WARNING: Retrying (Retry(total=3, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xfb0f8435e3d0>: Failed to establish a new connection: [Errno -2] Name or service not known')': /simple/flask/
+WARNING: Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xfb0f8435fdd0>: Failed to establish a new connection: [Errno -2] Name or service not known')': /simple/flask/
+WARNING: Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xfb0f84365b50>: Failed to establish a new connection: [Errno -2] Name or service not known')': /simple/flask/
+WARNING: Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xfb0f84366d10>: Failed to establish a new connection: [Errno -2] Name or service not known')': /simple/flask/
+ERROR: Could not find a version that satisfies the requirement flask<4,>=3.0 (from versions: none)
+ERROR: No matching distribution found for flask<4,>=3.0
+WARNING: There was an error checking the latest version of pip.
+scale-guinstall: Flask and waitress installed. Start with: scale-guinstall
+
+  Verifying        : scale-guinstall-1.0.0-1.noarch                         1/1 
+
+Installed:
+  scale-guinstall-1.0.0-1.noarch                                                
+
+Complete!
+exit=0
+### package state
+scale-guinstall-1.0.0-1.noarch
+### scale-guinstall
+Traceback (most recent call last):
+  File "/usr/lib/scale-guinstall/scale-server.py", line 28, in <module>
+    from flask import Flask, Response, jsonify, request, stream_with_context
+ModuleNotFoundError: No module named 'flask'
+exit=1

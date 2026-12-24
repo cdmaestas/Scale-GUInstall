@@ -1,3 +1,8 @@
+# The vendored Python packages are private to this one: generate no python3dist()
+# Provides/Requires from them, and do not byte-compile them when built on RHEL.
+%global __brp_python_bytecompile %{nil}
+%global _python_bytecompile_extra 0
+
 Name:           scale-guinstall
 Version:        1.0.0
 Release:        1%{?dist}
@@ -5,15 +10,17 @@ Summary:        IBM Storage Scale Installation Toolkit GUI backend
 License:        MIT
 URL:            https://github.com/cdmaestas/Scale-GUInstall
 BuildArch:      noarch
+AutoReqProv:    no
 
 # Python 3.10+ required; on RHEL 8/9 install python3.11 from AppStream:
 #   sudo dnf install python3.11
-Requires:       (python3 >= 3.10 or python3.11 or python3.12 or python3.13)
+Requires:       (python3 >= 3.10 or python3.11 or python3.12 or python3.13 or python3.14)
 
 %description
 Scale GUInstall provides a web-based GUI for the IBM Storage Scale
 Installation Toolkit (spectrumscale). This package installs the Flask
-backend server that the GUI connects to for live command execution.
+backend server that the GUI connects to for live command execution, with its
+Python dependencies, so it installs without network access.
 
 Open Scale-GUInstall.html in a browser on your workstation, establish
 an SSH tunnel to this node (ssh -L 5001:127.0.0.1:5001 user@this-node),
@@ -30,7 +37,7 @@ install -d %{buildroot}/usr/share/doc/scale-guinstall
 install -d %{buildroot}/usr/share/man/man1
 install -d %{buildroot}/etc/profile.d
 
-install -m 0755 %{_sourcedir}/scale-server.py      %{buildroot}/usr/lib/scale-guinstall/scale-server.py
+install -m 0644 %{_sourcedir}/scale-server.py      %{buildroot}/usr/lib/scale-guinstall/scale-server.py
 install -m 0644 %{_sourcedir}/Scale-GUInstall.html %{buildroot}/usr/lib/scale-guinstall/Scale-GUInstall.html
 install -m 0644 %{_sourcedir}/help.html            %{buildroot}/usr/lib/scale-guinstall/help.html
 install -m 0755 %{_sourcedir}/scale-guinstall      %{buildroot}/usr/bin/scale-guinstall
@@ -40,50 +47,39 @@ install -m 0755 %{_sourcedir}/enable-ssh-forwarding.sh %{buildroot}/usr/lib/scal
 install -m 0644 %{_sourcedir}/README.md            %{buildroot}/usr/share/doc/scale-guinstall/README.md
 install -m 0644 %{_sourcedir}/CHANGELOG.md         %{buildroot}/usr/share/doc/scale-guinstall/CHANGELOG.md
 install -m 0644 %{_sourcedir}/scale-guinstall.1.gz %{buildroot}/usr/share/man/man1/scale-guinstall.1.gz
+cp -a %{_sourcedir}/vendor %{buildroot}/usr/lib/scale-guinstall/vendor
 
 %post
-#!/bin/bash
-# Create a virtual environment and install Flask into it
+# Releases up to 1.3.0 built a virtual environment here with pip. Dependencies
+# now ship in the package, so remove it, unless a server is still using it.
 VENV=/usr/lib/scale-guinstall/venv
-
-# Find a compliant Python
-PYTHON=""
-for candidate in python3.14 python3.13 python3.12 python3.11 python3.10; do
-    if command -v "$candidate" &>/dev/null; then
-        PYTHON="$candidate"
-        break
-    fi
-done
-if [ -z "$PYTHON" ]; then
-    # Fall back to python3 if it meets the requirement
-    if python3 -c "import sys; exit(0 if sys.version_info >= (3,10) else 1)" 2>/dev/null; then
-        PYTHON="python3"
+if [ -d "$VENV" ]; then
+    if systemctl is-active --quiet scale-guinstall 2>/dev/null; then
+        echo "scale-guinstall: the service is still running the previous version from $VENV."
+        echo "scale-guinstall: when no install, deploy or upgrade is in progress: systemctl restart scale-guinstall"
     else
-        echo "WARNING: Python 3.10+ not found — Flask will not be installed."
-        echo "         Install python3.11 and re-run: sudo rpm -e --justdb scale-guinstall && sudo rpm -i scale-guinstall-*.rpm"
-        exit 0
+        rm -rf "$VENV"
     fi
 fi
-
-echo "scale-guinstall: creating virtual environment with $PYTHON..."
-"$PYTHON" -m venv "$VENV"
-"$VENV/bin/pip" install --quiet --upgrade pip
-"$VENV/bin/pip" install --quiet "flask>=3.0,<4" "waitress>=3.0,<4"
-echo "scale-guinstall: Flask and waitress installed. Start with: scale-guinstall"
 
 %preun
-# Stop and disable the service if it's running before removal
+# Stop and disable the service before removal. One that will not stop blocks it.
+set -e
 if [ $1 -eq 0 ]; then
-    systemctl stop scale-guinstall 2>/dev/null || true
-    systemctl disable scale-guinstall 2>/dev/null || true
-fi
-
-%postun
-if [ $1 -eq 0 ]; then
+    if systemctl is-active --quiet scale-guinstall 2>/dev/null; then
+        systemctl stop scale-guinstall
+    fi
+    if systemctl is-enabled --quiet scale-guinstall 2>/dev/null; then
+        systemctl disable scale-guinstall
+    fi
+    # Left by releases up to 1.3.0. Removed before rpm removes the files, so
+    # that the directory is empty by then.
     rm -rf /usr/lib/scale-guinstall/venv
 fi
 
 %files
+%dir /usr/lib/scale-guinstall
+/usr/lib/scale-guinstall/vendor
 /usr/lib/scale-guinstall/scale-server.py
 /usr/lib/scale-guinstall/Scale-GUInstall.html
 /usr/lib/scale-guinstall/help.html

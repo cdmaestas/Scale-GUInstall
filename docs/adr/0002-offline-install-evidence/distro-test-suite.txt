@@ -1,0 +1,25 @@
+== almalinux:10
+python 3.12.16, flask 3.1.2, werkzeug 3.1.3, waitress 3.0.1
+267 passed in 0.30s
+== almalinux:9
+python 3.9.25, flask 2.0.3, werkzeug 2.0.3, waitress 1.4.4
+FAILED tests/test_filesystem_listing_and_populate.py::test_filesystem_values_come_from_the_table
+FAILED tests/test_filesystem_listing_and_populate.py::test_unreadable_filesystem_output_is_an_error_not_defaults[[ INFO  ] Name    BlockSize   Location      NSDs Assigned  Default Data Replicas     Ma
+FAILED tests/test_filesystem_listing_and_populate.py::test_nsd_values_come_from_the_table
+FAILED tests/test_filesystem_listing_and_populate.py::test_nsd_without_a_failure_group_column_is_an_error
+4 failed, 263 passed in 0.31s
+== debian:12
+python 3.11.2, flask 2.2.2, werkzeug 2.2.2, waitress 2.1.2
+267 passed in 0.37s
+== debian:13
+python 3.13.5, flask 3.1.1, werkzeug 3.1.3, waitress 3.0.2
+267 passed in 0.28s
+== ubuntu:22.04
+python 3.10.12, flask 2.0.1, werkzeug 2.0.2, waitress 1.4.4
+267 passed in 0.30s
+== ubuntu:24.04
+python 3.12.3, flask 3.0.2, werkzeug 3.0.1, waitress 2.1.2
+267 passed in 0.29s
+== ubuntu:26.04
+python 3.14.4, flask 3.1.3, werkzeug 3.1.5, waitress 3.0.2
+267 passed in 0.38s

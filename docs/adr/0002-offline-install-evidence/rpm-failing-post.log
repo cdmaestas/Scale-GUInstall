@@ -1,0 +1,13 @@
+### rpm -i
+warning: %post(postfail-1-1.noarch) scriptlet failed, exit status 1
+exit=0
+### dnf install
+  Installing       : postfail-1-1.noarch                                    1/1 
+  Running scriptlet: postfail-1-1.noarch                                    1/1 
+warning: %post(postfail-1-1.noarch) scriptlet failed, exit status 1
+Error in POSTIN scriptlet in rpm package postfail
+  Verifying        : postfail-1-1.noarch                                    1/1 
+Installed:
+  postfail-1-1.noarch                                                           
+Complete!
+exit=0

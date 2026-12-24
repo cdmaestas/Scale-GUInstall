@@ -19,11 +19,21 @@ import secrets
 import select
 import shlex
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
+
+# Installed packages carry their dependencies in ./vendor (see
+# packaging/build-vendor.sh). Added here rather than through PYTHONPATH, which
+# child processes such as ansible would inherit and import from.
+_VENDOR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
+if os.path.isdir(_VENDOR_DIR):
+    sys.path.insert(0, _VENDOR_DIR)
+    # Leave no __pycache__ behind in a directory the package manager owns.
+    sys.dont_write_bytecode = True
 
 from flask import Flask, Response, jsonify, request, stream_with_context
 
@@ -66,13 +76,17 @@ def _hostname_of(netloc):
         return None
 
 
-def _is_local_origin(origin):
-    """True only for http origins whose parsed hostname is exactly an allowed local name."""
+def _is_local_origin(origin, host):
+    """True only for an http origin with an allowed local hostname and the same
+    port as `host`, this request's Host header. The port matters: the public page
+    carries the auth token, so any other web app on this machine that could read
+    it could drive the cluster."""
     try:
         parts = urlsplit(origin)
+        return (parts.scheme == "http" and parts.hostname in _LOCAL_HOSTNAMES
+                and parts.port == urlsplit("//" + host).port)
     except ValueError:
         return False
-    return parts.scheme == "http" and parts.hostname in _LOCAL_HOSTNAMES
 
 
 def cors(response):
@@ -80,7 +94,7 @@ def cors(response):
     # Loopback origins only — file:// (null origin) is no longer served as a
     # supported delivery mode (see getBackendUrl() on the frontend); the token
     # below is the real gate, this just narrows who can even see a response.
-    if _is_local_origin(origin):
+    if _is_local_origin(origin, request.host):
         response.headers["Access-Control-Allow-Origin"] = origin
     response.headers["Access-Control-Allow-Headers"] = f"Content-Type, {_TOKEN_HEADER}"
     response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
@@ -127,8 +141,8 @@ def mmcmd(*args):
     """Return a subprocess arg list for an mm* command using the full MMFS_BIN path."""
     return [os.path.join(MMFS_BIN, args[0])] + list(args[1:])
 
-_VALID_HOSTNAME_RE = re.compile(r'^[a-zA-Z0-9._-]{1,255}$')
-_VALID_SSH_USER_RE = re.compile(r'^[a-zA-Z0-9._-]{1,64}$')
+_VALID_HOSTNAME_RE = re.compile(r'^(?!-)[a-zA-Z0-9._-]{1,255}$')    # ssh reads "-x" as an option
+_VALID_SSH_USER_RE = re.compile(r'^(?!-)[a-zA-Z0-9._-]{1,64}$')
 
 _ALLOWED_GPFS_FLAGS = frozenset({
     "-c", "-p", "-r", "-rc", "-e", "--gplbin_dir", "--list",
@@ -138,7 +152,7 @@ _ALLOWED_GPFS_FLAGS = frozenset({
 _VALID_MMCHCONFIG_VALUE_RE = re.compile(r'^[A-Za-z0-9.]+$')
 
 # GPFS filesystem / fileset names: alphanumeric plus . _ -
-_VALID_GPFS_NAME_RE = re.compile(r'^[A-Za-z0-9._-]{1,255}$')
+_VALID_GPFS_NAME_RE = re.compile(r'^(?!-)[A-Za-z0-9._-]{1,255}$')
 
 # openssl subject field: printable ASCII, no slash (field delimiter) or null
 _VALID_SUBJ_FIELD_RE = re.compile(r'^[A-Za-z0-9 ._@-]{1,128}$')
@@ -1841,6 +1855,7 @@ def _gen_callhome(toolkit, enable, dry_run=False, op=None):
         yield sse_final_status(dry_run, f"[OK] Call Home {action}d.")
     else:
         yield sse("error", f"[ERROR] callhome {action} exited with code {rc}.")
+    return rc == 0
 
 
 def _gen_grafanabridge(toolkit, enable, dry_run=False, op=None):
@@ -1856,6 +1871,7 @@ def _gen_grafanabridge(toolkit, enable, dry_run=False, op=None):
         yield sse_final_status(dry_run, msg)
     else:
         yield sse("error", f"[ERROR] grafanabridge {action} exited with code {rc}.")
+    return rc == 0
 
 
 def _gen_perfmon(toolkit, enable, dry_run=False, op=None):
@@ -1867,12 +1883,13 @@ def _gen_perfmon(toolkit, enable, dry_run=False, op=None):
         yield sse_final_status(dry_run, f"[OK] Performance monitoring {pm_flag}.")
     else:
         yield sse("error", f"[ERROR] config perfmon exited with code {rc}.")
+    return rc == 0
 
 
 def _gen_fileaudit(toolkit, enable, logfs="", dry_run=False, op=None):
     if logfs and not _VALID_GPFS_NAME_RE.fullmatch(logfs):
         yield sse("error", f"[ERROR] Invalid log filesystem name: {logfs!r}")
-        return
+        return False
     if enable:
         cmd = ["sudo", "-n", toolkit, "fileauditlogging", "enable"]
         if logfs:
@@ -1885,6 +1902,7 @@ def _gen_fileaudit(toolkit, enable, logfs="", dry_run=False, op=None):
         yield sse_final_status(dry_run, f"[OK] File audit logging {'enabled' if enable else 'disabled'}.")
     else:
         yield sse("error", f"[ERROR] fileauditlogging exited with code {rc}.")
+    return rc == 0
 
 
 # ---------------------------------------------------------------------------
@@ -2082,7 +2100,7 @@ def stream_apply_cluster_config():
     perfmon_node     = body.get("perfmon_node", "")
     fileaudit_on     = body.get("fileaudit", False)
     fileaudit_fs     = body.get("fileaudit_fs", "")
-    grafanabridge_on = body.get("grafana_bridge", False)
+    grafanabridge_on = body.get("grafana_bridge")    # None: leave the definition as it is
     dry_run          = bool(body.get("dry_run", True))
     source       = request.headers.get("X-Scale-Client", "web")
 
@@ -2106,6 +2124,10 @@ def stream_apply_cluster_config():
                                        "Wait for it to finish or call check_operation.")
                     return
 
+            # Every step runs even if an earlier one failed, but the operation
+            # only counts as a success if all of them did.
+            failed = []
+
             # config gpfs flags
             for entry in gpfs_flags:
                 flag  = entry.get("flag", "")
@@ -2124,21 +2146,31 @@ def stream_apply_cluster_config():
                     yield sse_final_status(dry_run, f"[OK] config gpfs {flag} completed.")
                 else:
                     yield sse("error", f"[ERROR] config gpfs {flag} exited with code {rc}.")
+                    failed.append(f"config gpfs {flag}")
 
             # callhome
-            yield from _gen_callhome(toolkit, callhome_on, dry_run=dry_run, op=op)
+            if not (yield from _gen_callhome(toolkit, callhome_on, dry_run=dry_run, op=op)):
+                failed.append("callhome")
 
             # perfmon
-            yield from _gen_perfmon(toolkit, perfmon_on, dry_run=dry_run, op=op)
+            if not (yield from _gen_perfmon(toolkit, perfmon_on, dry_run=dry_run, op=op)):
+                failed.append("config perfmon")
 
             # fileaudit
-            yield from _gen_fileaudit(toolkit, fileaudit_on, fileaudit_fs, dry_run=dry_run, op=op)
+            if not (yield from _gen_fileaudit(toolkit, fileaudit_on, fileaudit_fs, dry_run=dry_run, op=op)):
+                failed.append("fileauditlogging")
 
             # grafana bridge
-            yield from _gen_grafanabridge(toolkit, grafanabridge_on, dry_run=dry_run, op=op)
+            if grafanabridge_on is not None:
+                if not (yield from _gen_grafanabridge(toolkit, grafanabridge_on, dry_run=dry_run, op=op)):
+                    failed.append("grafanabridge")
 
+            if failed:
+                line = f"[ERROR] Cluster configuration finished with failures: {', '.join(failed)}."
+                yield sse("error", line)
+                _append_operation_line(op, line)
             if op:
-                _release_operation(op, "success")
+                _release_operation(op, "error" if failed else "success")
 
         except Exception as exc:
             yield sse("error", f"[ERROR] {exc}")
@@ -2187,7 +2219,7 @@ def stream_fake_nsd():
             if node and not _VALID_GPFS_NAME_RE.fullmatch(node):
                 yield sse("error", f"[ERROR] Invalid node hostname: {node!r}")
                 return
-            if ssh_user and not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", ssh_user):
+            if ssh_user and not _VALID_SSH_USER_RE.fullmatch(ssh_user):
                 yield sse("error", f"[ERROR] Invalid SSH user: {ssh_user!r}")
                 return
 
@@ -2653,6 +2685,23 @@ def stream_format_disk():
 # ---------------------------------------------------------------------------
 
 
+# Ordinary users can create files under these. A deny-list, not a temp-file location.
+_USER_WRITABLE_ROOTS = ("/tmp", "/var/tmp", "/dev/shm", "/home")  # nosec B108
+
+
+def _unsafe_path_entry(binpath):
+    """The first entry of `binpath` that must not go into sudo's secure_path,
+    or None. A relative, empty or user-writable entry would let a local user
+    plant a program that `sudo` then runs as root."""
+    for entry in binpath.split(":"):
+        if not entry.startswith("/") or ".." in entry.split("/"):
+            return entry
+        path = "/" + os.path.normpath(entry).lstrip("/")    # normpath keeps a leading "//"
+        if any(path == root or path.startswith(root + "/") for root in _USER_WRITABLE_ROOTS):
+            return entry
+    return None
+
+
 @app.route("/api/stream/postconfig/profiled", methods=["POST", "OPTIONS"])
 def stream_profiled():
     """
@@ -2676,6 +2725,11 @@ def stream_profiled():
         try:
             if not _SAFE_PATH_RE.fullmatch(binpath):
                 yield sse("error", "[ERROR] Invalid binpath — only alphanumeric characters, '/', '.', '_', '-', and ':' are allowed.")
+                return
+            unsafe = _unsafe_path_entry(binpath)
+            if unsafe is not None:
+                yield sse("error", f"[ERROR] Invalid binpath entry {unsafe!r}: it goes into sudo's secure_path, so it "
+                                   "must be an absolute directory that ordinary users cannot write to.")
                 return
             if not nodes:
                 yield sse("error", "[ERROR] At least one node is required.")
@@ -3766,7 +3820,7 @@ def stream_node_identity():
         _ni_errors.append(f"Invalid CA CN: {ca_cn!r}")
     if cluster_name and not _VALID_SUBJ_FIELD_RE.fullmatch(cluster_name):
         _ni_errors.append(f"Invalid cluster name: {cluster_name!r}")
-    if not re.fullmatch(r'^[A-Za-z0-9._-]{1,64}$', ssh_user):
+    if not _VALID_SSH_USER_RE.fullmatch(ssh_user):
         _ni_errors.append(f"Invalid SSH user: {ssh_user!r}")
     import_ssh   = bool(body.get("import_via_ssh", False))
     add_trust    = bool(body.get("add_trust", False))

@@ -1,0 +1,38 @@
+### network: socket.gaierror: [Errno -3] Temporary failure in name resolution
+### dpkg -i ./scale-guinstall_1.0.0-1_all.deb
+Selecting previously unselected package scale-guinstall.
+(Reading database ... 6391 files and directories currently installed.)
+Preparing to unpack .../scale-guinstall_1.0.0-1_all.deb ...
+Unpacking scale-guinstall (1.0.0-1) ...
+Setting up scale-guinstall (1.0.0-1) ...
+scale-guinstall: creating virtual environment with python3.13...
+WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xfe9e35fbd7f0>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution')': /simple/pip/
+WARNING: Retrying (Retry(total=3, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xfe9e36169a90>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution')': /simple/pip/
+WARNING: Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xfe9e36169d10>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution')': /simple/pip/
+WARNING: Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xfe9e36169f90>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution')': /simple/pip/
+WARNING: Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xfe9e3616a210>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution')': /simple/pip/
+WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xf44d16b3d6a0>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution')': /simple/flask/
+WARNING: Retrying (Retry(total=3, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xf44d16cd60d0>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution')': /simple/flask/
+WARNING: Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xf44d16cd6350>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution')': /simple/flask/
+WARNING: Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xf44d16cd65d0>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution')': /simple/flask/
+WARNING: Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0xf44d16cd6850>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution')': /simple/flask/
+ERROR: Could not find a version that satisfies the requirement flask<4,>=3.0 (from versions: none)
+ERROR: No matching distribution found for flask<4,>=3.0
+dpkg: error processing package scale-guinstall (--install):
+ installed scale-guinstall package post-installation script subprocess returned error exit status 1
+Errors were encountered while processing:
+ scale-guinstall
+exit=1
+### package state
+Status: install ok half-configured
+The following packages are only half configured, probably due to problems
+configuring them the first time.  The configuration should be retried using
+dpkg --configure <package> or the configure menu option in dselect:
+ scale-guinstall      IBM Storage Scale Installation Toolkit GUI backend
+
+### scale-guinstall
+Traceback (most recent call last):
+  File "/usr/lib/scale-guinstall/scale-server.py", line 28, in <module>
+    from flask import Flask, Response, jsonify, request, stream_with_context
+ModuleNotFoundError: No module named 'flask'
+exit=1

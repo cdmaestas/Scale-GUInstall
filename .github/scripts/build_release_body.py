@@ -34,6 +34,11 @@ else:
 rpm_name = f"scale-guinstall-{tag}-1.noarch.rpm"
 deb_name = f"scale-guinstall_{tag}-1_all.deb"
 
+missing = [n for n in (rpm_name, deb_name) if not os.path.isfile(os.path.join("dist", n))]
+if missing:
+    print(f"ERROR: the release notes would name files that are not in dist/: {missing}", file=sys.stderr)
+    sys.exit(1)
+
 body += f"""
 
 ---
@@ -44,6 +49,7 @@ body += f"""
 ```bash
 # Download both files from the release assets, then:
 sudo rpm --import RPM-GPG-KEY-scale-guinstall
+rpm --checksig ./{rpm_name}    # must end "digests signatures OK"
 sudo dnf install ./{rpm_name}
 ```
 
@@ -51,6 +57,8 @@ sudo dnf install ./{rpm_name}
 ```bash
 sudo apt install ./{deb_name}
 ```
+`apt` does not check a local package's signature; see
+[Verifying the DEB signature](https://github.com/{repo}/blob/main/README.md#verifying-the-deb-signature).
 
 Then start the server:
 ```bash
@@ -68,7 +76,7 @@ Open `Scale-GUInstall.html` in your browser — the SSH tunnel connects it to th
 ---
 See [README](https://github.com/{repo}/blob/main/README.md) for full documentation."""
 
-out = "/tmp/release_body.md"
+out = os.environ.get("RELEASE_BODY", "/tmp/release_body.md")
 with open(out, "w") as f:
     f.write(body)
 print(f"Wrote release body to {out}")

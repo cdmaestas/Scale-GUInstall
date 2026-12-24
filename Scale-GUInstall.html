@@ -3538,6 +3538,7 @@ async function listAllDevices(btn) {
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
       let buf = '';
+      let sawDone = false;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -3555,11 +3556,17 @@ async function listAllDevices(btn) {
             term.appendChild(badDiv);
             continue;
           }
-          if (msg.type === 'done') continue;
+          if (msg.type === 'done') { sawDone = true; continue; }
           if (msg.type === 'devices') {
             try {
               JSON.parse(msg.line).forEach(d => allDevices.push({ ...d, node }));
-            } catch (e) {
+              if (!sawDone) {
+        const badDiv = document.createElement('div');
+        badDiv.className = 'terminal-line error';
+        badDiv.textContent = `[ERROR] ${node}: The stream ended before the operation reported completion — check its status before going on.`;
+        term.appendChild(badDiv);
+      }
+    } catch (e) {
               console.warn(`Could not parse device list from ${node}:`, e.message);
               const badDiv = document.createElement('div');
               badDiv.className = 'terminal-line error';
@@ -4199,28 +4206,28 @@ function updateClusterCmdPreview() {
   if (gbLabel) gbLabel.textContent = grafanaOn   ? 'Enabled' : 'Disabled';
 
   const cmds = [];
-  if (name)  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config gpfs -c ${h(name)}</div>`);
-  if (prof)  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config gpfs -p ${h(prof)}</div>`);
-  if (rsh)   cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config gpfs -r ${h(rsh)}</div>`);
-  if (rcp)   cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config gpfs -rc ${h(rcp)}</div>`);
-  if (ports) cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config gpfs -e ${h(ports)}</div>`);
-  if (gplbinDir) cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config gpfs --gplbin_dir ${h(gplbinDir)}</div>`);
+  if (name)  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config gpfs -c ${h(name)}</div>`);
+  if (prof)  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config gpfs -p ${h(prof)}</div>`);
+  if (rsh)   cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config gpfs -r ${h(rsh)}</div>`);
+  if (rcp)   cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config gpfs -rc ${h(rcp)}</div>`);
+  if (ports) cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config gpfs -e ${h(ports)}</div>`);
+  if (gplbinDir) cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config gpfs --gplbin_dir ${h(gplbinDir)}</div>`);
   // Call Home — always emitted so disable is enforced on every apply, not just on change
-  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} callhome ${callhomeOn ? 'enable' : 'disable'}${callhomeOn ? '' : '  <span style="color:var(--cds-text-disabled)"># always enforced when disabled</span>'}</div>`);
+  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} callhome ${callhomeOn ? 'enable' : 'disable'}${callhomeOn ? '' : '  <span style="color:var(--cds-text-disabled)"># always enforced when disabled</span>'}</div>`);
 
   // Perfmon
-  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} config perfmon -r ${perfmonOn ? 'on' : 'off'}</div>`);
+  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} config perfmon -r ${perfmonOn ? 'on' : 'off'}</div>`);
 
   // File Audit Logging
   if (fileauditOn) {
     const fsFlag = fileauditFs ? ` --log-fileset ${fileauditFs}` : '';
-    cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} fileauditlogging enable${fsFlag}</div>`);
+    cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} fileauditlogging enable${h(fsFlag)}</div>`);
   } else {
-    cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} fileauditlogging disable</div>`);
+    cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} fileauditlogging disable</div>`);
   }
 
   // Grafana Bridge — always emitted so disable is enforced on every apply, not just on change
-  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${tp} grafanabridge ${grafanaOn ? 'enable' : 'disable'}${grafanaOn ? '' : '  <span style="color:var(--cds-text-disabled)"># always enforced when disabled</span>'}</div>`);
+  cmds.push(`<div><span class="cmd-prompt">$ </span>sudo ${h(tp)} grafanabridge ${grafanaOn ? 'enable' : 'disable'}${grafanaOn ? '' : '  <span style="color:var(--cds-text-disabled)"># always enforced when disabled</span>'}</div>`);
 
   const el = document.getElementById('cluster-cmd-preview');
   if (el) el.innerHTML = cmds.length > 1 ? cmds.join('') : '<div style="color:#6f6f6f"># Fill in Cluster Name above to generate commands</div>';
@@ -5041,6 +5048,9 @@ async function streamToTerminal(termId, url, onDone, onEvent) {
           appendToTerminal(termId, msg.line, sseTypeToTerminalType(msg.type));
         }
       }
+      // Every endpoint ends with 'done', which returns above.
+      appendToTerminal(termId, '[ERROR] The stream ended before the operation reported completion — check its status before going on.', 'error');
+      sawError = true;
     } catch (err) {
       appendToTerminal(termId, `[ERROR] Stream interrupted: ${err.message}`, 'error');
       sawError = true;
@@ -5099,6 +5109,9 @@ async function streamToTerminalPost(termId, url, body, onDone) {
           appendToTerminal(termId, msg.line, sseTypeToTerminalType(msg.type));
         }
       }
+      // Every endpoint ends with 'done', which returns above.
+      appendToTerminal(termId, '[ERROR] The stream ended before the operation reported completion — check its status before going on.', 'error');
+      sawError = true;
     } catch (err) {
       appendToTerminal(termId, `[ERROR] Stream interrupted: ${err.message}`, 'error');
       sawError = true;
@@ -5175,6 +5188,7 @@ async function runPrepare(phase, btn) {
     try {
       const res = await fetch(`${getBackendUrl()}/api/stream/check-ansible`);
       const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      let sawDone = false;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -5186,6 +5200,7 @@ async function runPrepare(phase, btn) {
             if (!line.startsWith('data:')) continue;
             try {
               const ev = JSON.parse(line.slice(5));
+              if (ev.type === 'done') sawDone = true;
               if (ev.type === 'ansible-compat') {
                 document.getElementById('ansible-version-warning').style.display =
                   ev.line === 'ok' || ev.line === 'missing' ? 'none' : 'block';
@@ -5193,11 +5208,12 @@ async function runPrepare(phase, btn) {
                 appendToTerminal(termId, ev.line, ev.type);
               }
             } catch (e) {
-              console.warn('Could not parse ansible-check SSE line:', e.message);
+              appendToTerminal(termId, `[ERROR] Malformed event from backend: ${line.slice(0, 200)}`, 'error');
             }
           }
         }
       }
+      if (!sawDone) appendToTerminal(termId, '[ERROR] The stream ended before the operation reported completion — check its status before going on.', 'error');
     } catch (err) {
       appendToTerminal(termId, `[ERROR] ${err}`, 'error');
     }
@@ -5537,7 +5553,7 @@ function updatePostConfigPreview() {
   const pdFirstNode = pdNodes.split(',')[0].trim() || '<node>';
   const pdPrev = document.getElementById('pc-profiled-preview');
   if (pdPrev) pdPrev.innerHTML =
-    `<div><span class="cmd-prompt">$ </span>sudo ssh ${pdFirstNode} "create /etc/profile.d/gpfs.sh; validate and install /etc/sudoers.d/gpfs-path with ${binpath}"</div>`;
+    `<div><span class="cmd-prompt">$ </span>sudo ssh ${h(pdFirstNode)} "create /etc/profile.d/gpfs.sh; validate and install /etc/sudoers.d/gpfs-path with ${h(binpath)}"</div>`;
 
   // GUI user preview
   const guiUser = document.getElementById('pc-gui-user')?.value.trim() || '<username>';
@@ -5545,7 +5561,7 @@ function updatePostConfigPreview() {
   const guiPass = document.getElementById('pc-gui-pass')?.value ? '********' : '<password>';
   const guiPrev = document.getElementById('pc-guiuser-preview');
   if (guiPrev) guiPrev.innerHTML =
-    `<div><span class="cmd-prompt">$ </span>sudo /usr/lpp/mmfs/gui/cli/mkuser ${guiUser} -g ${guiRole} -p ${guiPass}</div>`;
+    `<div><span class="cmd-prompt">$ </span>sudo /usr/lpp/mmfs/gui/cli/mkuser ${h(guiUser)} -g ${h(guiRole)} -p ${h(guiPass)}</div>`;
 
   // mmchconfig preview
   const mfc = document.getElementById('pc-maxfilestocache')?.value.trim();
@@ -5562,7 +5578,7 @@ function updatePostConfigPreview() {
     if (mbps) pairs.push(`maxMBpS=${mbps}`);
     if (abgpl) pairs.push(`autoBuildGPL=${abgpl}`);
     cfgPrev.innerHTML = pairs.length
-      ? pairs.map(p => `<div><span class="cmd-prompt">$ </span>sudo mmchconfig ${p}</div>`).join('')
+      ? pairs.map(p => `<div><span class="cmd-prompt">$ </span>sudo mmchconfig ${h(p)}</div>`).join('')
       : '<div style="color:#6f6f6f"># Fill in at least one value above</div>';
   }
 
@@ -5570,7 +5586,7 @@ function updatePostConfigPreview() {
   const hi = document.getElementById('pc-health-interval')?.value || 'DEFAULT';
   const hPrev = document.getElementById('pc-health-preview');
   if (hPrev) hPrev.innerHTML =
-    `<div><span class="cmd-prompt">$ </span>sudo mmhealth config interval ${hi}</div>`;
+    `<div><span class="cmd-prompt">$ </span>sudo mmhealth config interval ${h(hi)}</div>`;
 
   // AFM preview
   const proto  = document.getElementById('pc-afm-proto')?.value || 'nfs';
@@ -5590,17 +5606,17 @@ function updatePostConfigPreview() {
     if (proto === 'nfs') {
       const nfsTarget = document.getElementById('pc-afm-nfs-target')?.value.trim() || '<server>:<path>';
       afmPrev.innerHTML =
-        `<div><span class="cmd-prompt">$ </span>sudo mmcrfileset ${afmFs} ${afmFil} --inode-space new</div>` +
-        `<div><span class="cmd-prompt">$ </span>sudo mmafmconfig ${afmFs} ${afmFil} -N ${afmNod} --afm-target nfs://${nfsTarget} --afm-mode ${afmMod}</div>` +
-        `<div><span class="cmd-prompt">$ </span>sudo mmlinkfileset ${afmFs} ${afmFil} -J /ibm/${afmFs}/${afmFil}</div>`;
+        `<div><span class="cmd-prompt">$ </span>sudo mmcrfileset ${h(afmFs)} ${h(afmFil)} --inode-space new</div>` +
+        `<div><span class="cmd-prompt">$ </span>sudo mmafmconfig ${h(afmFs)} ${h(afmFil)} -N ${h(afmNod)} --afm-target nfs://${h(nfsTarget)} --afm-mode ${h(afmMod)}</div>` +
+        `<div><span class="cmd-prompt">$ </span>sudo mmlinkfileset ${h(afmFs)} ${h(afmFil)} -J /ibm/${h(afmFs)}/${h(afmFil)}</div>`;
     } else {
       const s3Url    = document.getElementById('pc-afm-s3-url')?.value.trim() || '<endpoint>';
       const s3Bucket = document.getElementById('pc-afm-s3-bucket')?.value.trim() || '<bucket>';
       const s3Key    = document.getElementById('pc-afm-s3-key')?.value.trim() || '<access-key>';
       afmPrev.innerHTML =
-        `<div><span class="cmd-prompt">$ </span>sudo mmcrfileset ${afmFs} ${afmFil} --inode-space new</div>` +
-        `<div><span class="cmd-prompt">$ </span>sudo mmafmconfig ${afmFs} ${afmFil} -N ${afmNod} --afm-target s3://${s3Url}/${s3Bucket} --afm-mode ${afmMod} -K ${s3Key} -E ********</div>` +
-        `<div><span class="cmd-prompt">$ </span>sudo mmlinkfileset ${afmFs} ${afmFil} -J /ibm/${afmFs}/${afmFil}</div>`;
+        `<div><span class="cmd-prompt">$ </span>sudo mmcrfileset ${h(afmFs)} ${h(afmFil)} --inode-space new</div>` +
+        `<div><span class="cmd-prompt">$ </span>sudo mmafmconfig ${h(afmFs)} ${h(afmFil)} -N ${h(afmNod)} --afm-target s3://${h(s3Url)}/${h(s3Bucket)} --afm-mode ${h(afmMod)} -K ${h(s3Key)} -E ********</div>` +
+        `<div><span class="cmd-prompt">$ </span>sudo mmlinkfileset ${h(afmFs)} ${h(afmFil)} -J /ibm/${h(afmFs)}/${h(afmFil)}</div>`;
     }
   }
 }

@@ -172,3 +172,23 @@ async def test_read_next_sse_event_reports_an_undecodable_frame_as_an_error():
     first = await read_next_sse_event(it)
     assert first.type == "error" and "Malformed event" in first.line
     assert (await read_next_sse_event(it)).type == "done"
+
+
+async def test_a_stream_without_a_done_event_is_reported_as_an_error(monkeypatch):
+    """A truncated stream must not read like a finished operation."""
+    truncated = 'data: {"type": "info", "line": "$ command"}\n\n'
+
+    class Response:
+        text = truncated
+
+    async def fake_request(self, method, path, **kwargs):
+        return Response()
+
+    monkeypatch.setattr(ScaleBackendClient, "_request", fake_request)
+    client = ScaleBackendClient(base_url="http://127.0.0.1:1")
+    try:
+        for events in (await client.get_sse("/x"), await client.post_sse("/x")):
+            assert events[-1].type == "error"
+            assert "ended before" in events[-1].line
+    finally:
+        await client.aclose()

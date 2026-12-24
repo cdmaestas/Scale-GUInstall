@@ -1,0 +1,13 @@
+flask 3.1.3 requires_python >=3.9 pure-python wheel: True
+waitress 3.0.2 requires_python >=3.9.0 pure-python wheel: True
+werkzeug 3.1.9 requires_python >=3.9 pure-python wheel: True
+jinja2 3.1.6 requires_python >=3.7 pure-python wheel: True
+click 8.5.1 requires_python >=3.10 pure-python wheel: True
+blinker 1.9.0 requires_python >=3.9 pure-python wheel: True
+itsdangerous 2.2.0 requires_python >=3.8 pure-python wheel: True
+markupsafe 3.0.4 requires_python >=3.9 pure-python wheel: False
+  sdist: ['markupsafe-3.0.4.tar.gz']
+  glibc wheels for x86_64: ['cp310', 'cp311', 'cp312', 'cp313', 'cp314', 'cp315', 'cp39']
+  glibc wheels for aarch64: ['cp310', 'cp311', 'cp312', 'cp313', 'cp314', 'cp315', 'cp39']
+  glibc wheels for ppc64le: ['cp310', 'cp311', 'cp312', 'cp313', 'cp314', 'cp315', 'cp39']
+  glibc wheels for s390x: []

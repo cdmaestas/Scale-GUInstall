@@ -20,6 +20,13 @@ if command -v shellcheck &>/dev/null; then
   shellcheck --severity=warning \
     start.sh \
     packaging/build-pkg.sh \
+    packaging/build-vendor.sh \
+    packaging/set-version.sh \
+    packaging/test-packages.sh \
+    packaging/test-offline-install.sh \
+    packaging/verify-pkgs.sh \
+    packaging/sign-pkgs.sh \
+    packaging/check-parity.sh \
     packaging/scale-guinstall-wrapper \
     packaging/scale-guinstall-mmfs.sh \
     packaging/enable-ssh-forwarding.sh \
