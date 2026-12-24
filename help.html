@@ -180,7 +180,7 @@ scale-guinstall</code></pre>
       <div class="callout info">
         <div>
           <strong>Before going live</strong>
-          <p>Run the relevant pre-checks (Install &amp; Deploy → Pre-check, or the standalone Pre/Post Checks page) first. NSD creation and filesystem operations are destructive and irreversible.</p>
+          <p>With Dry Run off, run the relevant pre-checks (Install &amp; Deploy → Pre-check, or the Pre/Post Checks page) before anything else. With Dry Run on they only show the command, and nothing is checked. NSD creation and filesystem operations are destructive and irreversible.</p>
         </div>
       </div>
     </section>
@@ -201,7 +201,7 @@ scale-guinstall</code></pre>
           <tr><td>Post Configuration</td><td>GPFS PATH setup (login shells and sudo's <code>secure_path</code>), GUI admin users, <code>mmchconfig</code> tuning (saved now, active after a GPFS daemon restart), health monitoring, NFS core dump collection, AFM gateway (NFS or S3).</td></tr>
           <tr><td>Populate from Cluster</td><td>CCR status check, then pull an existing cluster's configuration via <code>spectrumscale config populate</code>.</td></tr>
           <tr><td>Upgrade</td><td>Online (rolling) or offline cluster upgrade via <code>spectrumscale upgrade</code>.</td></tr>
-          <tr><td>Pre/Post Checks</td><td>Run standalone pre-checks and post-checks at any time.</td></tr>
+          <tr><td>Pre/Post Checks</td><td>Run the toolkit's own install, deploy and upgrade pre-checks and post-checks on their own.</td></tr>
           <tr><td>Settings</td><td>Toggle Dry Run, set the toolkit binary path, SSH tunnel helper.</td></tr>
         </tbody>
       </table>

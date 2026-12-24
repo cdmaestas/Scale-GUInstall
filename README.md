@@ -178,7 +178,7 @@ Prepare Software → Node Configuration → Cluster Settings → NSD Storage →
 | **Post Configuration** | Set up GPFS PATH, create GUI admin users, tune `mmchconfig` performance parameters (including `autoBuildGPL`), configure health monitoring, NFS core dump collection, and AFM gateways (NFS or S3) |
 | **Populate from Cluster** | CCR status check, then pull an existing cluster's configuration via `spectrumscale config populate` |
 | **Upgrade** | Online (rolling, no downtime) or offline cluster upgrade via `spectrumscale upgrade` |
-| **Pre/Post Checks** | Run standalone pre-checks and post-checks at any time |
+| **Pre/Post Checks** | Run the toolkit's own install, deploy and upgrade pre-checks and post-checks on their own |
 | **Settings** | Toggle dry run mode, set toolkit binary path |
 
 ---
@@ -240,7 +240,7 @@ Node role flags: `-n` NSD server, `-m` Manager, `-q` Quorum, `-a` Admin, `-p` Pr
 
 Dry Run is enabled by default. In this mode every button generates and displays the command that *would* run — nothing is sent to the cluster. Toggle it from the always-visible switch in the top header, or from **Settings**. Turning it off requires confirmation, and the header badge turns red with a **LIVE** label as a persistent reminder that commands will execute for real.
 
-> NSD creation and filesystem operations are **destructive and irreversible**. Always run pre-checks before disabling Dry Run.
+> NSD creation and filesystem operations are **destructive and irreversible**. Run the pre-checks first. They need Dry Run off: with it on they only show the command, and nothing is checked.
 
 ---
 

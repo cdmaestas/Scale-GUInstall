@@ -106,3 +106,84 @@ def test_every_stream_reader_checks_for_the_done_event():
 
     assert readers >= 3
     assert HTML.count("ended before the operation reported completion") >= readers
+
+
+def run_check(phase, stream, dry_run=False, http_ok=True):
+    """Press one button on the Pre/Post Checks page; the backend answers with `stream`."""
+    checks = re.search(r"^const CHECKS = \{.*?^\};", HTML, re.M | re.S).group(0)
+    return run_js(f"""
+const shown = [], requests = [];
+const elements = {{ 'checks-skip-ssh': {{ checked: true }} }};
+const button = {{ disabled: false }};
+const document = {{
+  getElementById: id => elements[id] ??= {{ style: {{}}, scrollIntoView() {{}} }},
+  querySelectorAll: () => [button],
+}};
+const beginActivity = () => {{}}, endActivity = () => {{}};
+const appendToTerminal = (id, line) => shown.push(line);
+const sseTypeToTerminalType = type => type;
+const getBackendUrl = () => 'http://backend';
+const state = {{ dryRun: {json.dumps(dry_run)}, toolkitPath: '/tk' }};
+const chunks = [new TextEncoder().encode({json.dumps(stream)})];
+const fetch = async url => {{
+  requests.push(url);
+  return {{ ok: {json.dumps(http_ok)}, status: 401, body: {{ getReader: () => ({{
+    read: async () => chunks.length ? {{ done: false, value: chunks.shift() }} : {{ done: true }},
+  }}) }} }};
+}};
+{function_source("streamToTerminal")}
+{checks}
+{function_source("showCheckResult")}
+{function_source("runCheck")}
+runCheck({json.dumps(phase)}).then(() => process.stdout.write(JSON.stringify({{
+  shown, requests, disabled: button.disabled,
+  result: elements['checks-result'].textContent, color: elements['checks-result'].style.color,
+}})));
+""")
+
+
+CHECK_PHASES = re.findall(r"onclick=\"runCheck\('([\w-]+)'\)\"", HTML)
+
+
+@pytest.mark.parametrize("phase", CHECK_PHASES)
+def test_a_check_asks_the_backend_to_run_it_for_real(phase):
+    page = run_check(phase, sse(("success", "[OK]"), ("done", "")))
+
+    assert len(page["requests"]) == 1
+    assert f"phase={phase}&" in page["requests"][0]
+    assert "dry_run=false" in page["requests"][0]
+    assert ": passed" in page["result"] and "success" in page["color"]
+
+
+def test_the_checks_page_offers_only_phases_the_server_knows(ss):
+    assert len(CHECK_PHASES) == 6
+    assert set(CHECK_PHASES) <= set(ss.PHASE_CMDS)
+
+
+@pytest.mark.parametrize(
+    ("stream", "http_ok", "expected"),
+    [
+        (sse(("error", "[ERROR] exited with code 1."), ("done", "")), True, "failed"),
+        (sse(("normal", "checking")), True, "failed"),
+        ("", False, "failed"),
+        (sse(("busy", "[BUSY] Another operation"), ("done", "")), True, "not run"),
+    ],
+    ids=["toolkit-failed", "stream-cut-off", "http-error", "busy"],
+)
+def test_a_check_that_did_not_pass_never_says_so(stream, http_ok, expected):
+    page = run_check("postcheck-install", stream, http_ok=http_ok)
+
+    assert expected in page["result"]
+    assert "passed" not in page["result"]
+    assert page["disabled"] is False
+
+
+def test_a_dry_run_check_says_nothing_was_checked():
+    page = run_check("precheck-install", "", dry_run=True)
+
+    assert page["requests"] == []
+    assert "not run" in page["result"]
+
+
+def test_the_page_contains_no_ready_made_check_results():
+    assert not re.findall(r"\[PASS\]|\d+ PASS\b", HTML)
