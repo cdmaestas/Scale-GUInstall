@@ -2100,7 +2100,7 @@ def stream_apply_cluster_config():
     perfmon_node     = body.get("perfmon_node", "")
     fileaudit_on     = body.get("fileaudit", False)
     fileaudit_fs     = body.get("fileaudit_fs", "")
-    grafanabridge_on = body.get("grafana_bridge", False)
+    grafanabridge_on = body.get("grafana_bridge")    # None: leave the definition as it is
     dry_run          = bool(body.get("dry_run", True))
     source       = request.headers.get("X-Scale-Client", "web")
 
@@ -2161,8 +2161,9 @@ def stream_apply_cluster_config():
                 failed.append("fileauditlogging")
 
             # grafana bridge
-            if not (yield from _gen_grafanabridge(toolkit, grafanabridge_on, dry_run=dry_run, op=op)):
-                failed.append("grafanabridge")
+            if grafanabridge_on is not None:
+                if not (yield from _gen_grafanabridge(toolkit, grafanabridge_on, dry_run=dry_run, op=op)):
+                    failed.append("grafanabridge")
 
             if failed:
                 line = f"[ERROR] Cluster configuration finished with failures: {', '.join(failed)}."

@@ -71,6 +71,26 @@ def test_a_clean_run_still_marks_the_operation_as_success(ss, monkeypatch, toolk
     assert "finished with failures" not in body
 
 
+# ── a caller that does not mention Grafana Bridge must not disable it ───────
+
+
+def test_grafana_bridge_is_left_alone_when_the_caller_does_not_say(ss, monkeypatch, toolkit):
+    commands = fake_commands(monkeypatch, ss)
+
+    post(ss, APPLY, apply_body())
+
+    assert not any("grafanabridge" in cmd for cmd in commands)
+
+
+@pytest.mark.parametrize(("wanted", "verb"), [(True, "enable"), (False, "disable")])
+def test_grafana_bridge_is_applied_when_the_caller_says(ss, monkeypatch, toolkit, wanted, verb):
+    commands = fake_commands(monkeypatch, ss)
+
+    post(ss, APPLY, apply_body(grafana_bridge=wanted))
+
+    assert ["grafanabridge", verb] in [cmd[-2:] for cmd in commands]
+
+
 # ── other web apps on the same machine must not read the token ──────────────
 
 

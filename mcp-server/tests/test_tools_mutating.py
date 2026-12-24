@@ -256,3 +256,17 @@ async def test_kill_spectrumscale_dry_run_preview(backend_url, monkeypatch, ss):
     assert result["dry_run"] is True
     assert result["would_kill"] == [{"pid": 123, "cmd": "spectrumscale install"}]
     assert ss._current_operation is None
+
+
+@pytest.mark.parametrize(("argument", "expected"), [
+    ({}, []),
+    ({"grafana_bridge": True}, ["enable"]),
+    ({"grafana_bridge": False}, ["disable"]),
+])
+async def test_cluster_config_apply_only_touches_grafana_bridge_when_asked(
+    _fake_toolkit_exists, argument, expected
+):
+    result = await tools.start_cluster_config_apply("/tmp/spectrumscale", dry_run=True, **argument)
+
+    lines = [event["line"] for event in result["events"] if event["line"].startswith("$ ")]
+    assert [line.split()[-1] for line in lines if "grafanabridge" in line] == expected

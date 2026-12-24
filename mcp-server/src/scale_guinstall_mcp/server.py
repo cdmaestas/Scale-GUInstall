@@ -392,6 +392,7 @@ async def start_cluster_config_apply(
     perfmon: bool = True,
     fileaudit: bool = False,
     fileaudit_fs: str = "",
+    grafana_bridge: bool | None = None,
     dry_run: bool = True,
 ) -> dict:
     """Apply cluster-wide GPFS configuration: a batch of `spectrumscale
@@ -406,18 +407,25 @@ async def start_cluster_config_apply(
     off) each call, not left unchanged, so a call that only needs to set a
     gpfs flag will also explicitly disable callhome/fileaudit and enable
     perfmon unless told otherwise. Use check_operation to see the result
-    of a real run."""
+    of a real run.
+
+    grafana_bridge: True or False runs `grafanabridge enable|disable`;
+    leave it unset to keep what start_grafanabridge staged.
+    """
+    body = {
+        "toolkit": toolkit,
+        "gpfs_flags": gpfs_flags or [],
+        "callhome": callhome,
+        "perfmon": perfmon,
+        "fileaudit": fileaudit,
+        "fileaudit_fs": fileaudit_fs,
+        "dry_run": dry_run,
+    }
+    if grafana_bridge is not None:
+        body["grafana_bridge"] = grafana_bridge
     return await _mutate(
         "POST", "/api/stream/apply-cluster-config", dry_run,
-        json_body={
-            "toolkit": toolkit,
-            "gpfs_flags": gpfs_flags or [],
-            "callhome": callhome,
-            "perfmon": perfmon,
-            "fileaudit": fileaudit,
-            "fileaudit_fs": fileaudit_fs,
-            "dry_run": dry_run,
-        },
+        json_body=body,
     )
 
 
