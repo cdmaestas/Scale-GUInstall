@@ -252,7 +252,7 @@ Dry Run is enabled by default. In this mode every button generates and displays 
 - Credentials (GUI user passwords, S3 secret keys) are sent in POST request bodies, never in URLs or query strings
 - All executed commands are explicit and allowlisted — no generic shell execution endpoint
 - `config gpfs` flags are validated against an explicit allowlist — unrecognised flags are rejected before reaching the subprocess
-- Node hostnames are validated against a strict regex (`[a-zA-Z0-9._-]`) before use in subprocess arguments or file paths
+- Node hostnames and SSH users are validated against a strict regex (`[a-zA-Z0-9._-]`, not starting with `-`) before use in subprocess arguments or file paths
 - `mmchconfig` values are validated to contain only alphanumeric characters and dots
 - All user-supplied filesystem paths are validated against an allowlist of safe roots (`/tmp`, `/opt`, `/usr`, `/home`, etc.) to prevent path traversal
 - `binpath` for PATH setup is restricted to safe characters, and every entry must be an absolute directory ordinary users cannot write to, because it is added to sudo's `secure_path`

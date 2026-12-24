@@ -116,6 +116,31 @@ def test_profiled_accepts_absolute_system_directories(ss, monkeypatch, binpath):
     assert len(commands) == 1
 
 
+# ── names that ssh would read as options ────────────────────────────────────
+
+
+@pytest.mark.parametrize("params", [{"node": "-Jevil"}, {"node": "node1", "user": "-Jevil"}])
+def test_ssh_targets_cannot_start_with_a_dash(ss, monkeypatch, params):
+    ran = []
+    monkeypatch.setattr(ss, "_run_cmd", lambda *a, **k: ran.append(a) or ("", 0))
+
+    body = ss.app.test_client().get(
+        "/api/stream/test-connection", headers={"X-Scale-Token": ss._AUTH_TOKEN}, query_string=params,
+    ).get_data(as_text=True)
+
+    assert "Invalid" in body
+    assert ran == []
+
+
+def test_profiled_refuses_a_node_that_starts_with_a_dash(ss, monkeypatch):
+    commands = fake_commands(monkeypatch, ss)
+
+    body = post(ss, PROFILED, {"nodes": ["-oBatchMode"], "dry_run": False})
+
+    assert "Invalid node hostname" in body
+    assert commands == []
+
+
 # ── other web apps on the same machine must not read the token ──────────────
 
 

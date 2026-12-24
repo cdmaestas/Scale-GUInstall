@@ -141,8 +141,8 @@ def mmcmd(*args):
     """Return a subprocess arg list for an mm* command using the full MMFS_BIN path."""
     return [os.path.join(MMFS_BIN, args[0])] + list(args[1:])
 
-_VALID_HOSTNAME_RE = re.compile(r'^[a-zA-Z0-9._-]{1,255}$')
-_VALID_SSH_USER_RE = re.compile(r'^[a-zA-Z0-9._-]{1,64}$')
+_VALID_HOSTNAME_RE = re.compile(r'^(?!-)[a-zA-Z0-9._-]{1,255}$')    # ssh reads "-x" as an option
+_VALID_SSH_USER_RE = re.compile(r'^(?!-)[a-zA-Z0-9._-]{1,64}$')
 
 _ALLOWED_GPFS_FLAGS = frozenset({
     "-c", "-p", "-r", "-rc", "-e", "--gplbin_dir", "--list",
@@ -152,7 +152,7 @@ _ALLOWED_GPFS_FLAGS = frozenset({
 _VALID_MMCHCONFIG_VALUE_RE = re.compile(r'^[A-Za-z0-9.]+$')
 
 # GPFS filesystem / fileset names: alphanumeric plus . _ -
-_VALID_GPFS_NAME_RE = re.compile(r'^[A-Za-z0-9._-]{1,255}$')
+_VALID_GPFS_NAME_RE = re.compile(r'^(?!-)[A-Za-z0-9._-]{1,255}$')
 
 # openssl subject field: printable ASCII, no slash (field delimiter) or null
 _VALID_SUBJ_FIELD_RE = re.compile(r'^[A-Za-z0-9 ._@-]{1,128}$')
@@ -2219,7 +2219,7 @@ def stream_fake_nsd():
             if node and not _VALID_GPFS_NAME_RE.fullmatch(node):
                 yield sse("error", f"[ERROR] Invalid node hostname: {node!r}")
                 return
-            if ssh_user and not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", ssh_user):
+            if ssh_user and not _VALID_SSH_USER_RE.fullmatch(ssh_user):
                 yield sse("error", f"[ERROR] Invalid SSH user: {ssh_user!r}")
                 return
 
@@ -3820,7 +3820,7 @@ def stream_node_identity():
         _ni_errors.append(f"Invalid CA CN: {ca_cn!r}")
     if cluster_name and not _VALID_SUBJ_FIELD_RE.fullmatch(cluster_name):
         _ni_errors.append(f"Invalid cluster name: {cluster_name!r}")
-    if not re.fullmatch(r'^[A-Za-z0-9._-]{1,64}$', ssh_user):
+    if not _VALID_SSH_USER_RE.fullmatch(ssh_user):
         _ni_errors.append(f"Invalid SSH user: {ssh_user!r}")
     import_ssh   = bool(body.get("import_via_ssh", False))
     add_trust    = bool(body.get("add_trust", False))
