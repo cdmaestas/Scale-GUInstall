@@ -69,3 +69,21 @@ def test_a_clean_run_still_marks_the_operation_as_success(ss, monkeypatch, toolk
 
     assert ss._current_operation["status"] == "success"
     assert "finished with failures" not in body
+
+
+# ── other web apps on the same machine must not read the token ──────────────
+
+
+@pytest.mark.parametrize("origin", ["http://localhost:3000", "http://127.0.0.1:8080", "http://localhost"])
+def test_other_loopback_ports_cannot_read_the_page(ss, origin):
+    response = ss.app.test_client().get("/", headers={"Host": "127.0.0.1:5001", "Origin": origin})
+
+    assert "Access-Control-Allow-Origin" not in response.headers
+
+
+def test_another_loopback_name_on_the_same_port_still_works(ss):
+    headers = {"Host": "127.0.0.1:5001", "Origin": "http://localhost:5001"}
+
+    response = ss.app.test_client().get("/", headers=headers)
+
+    assert response.headers["Access-Control-Allow-Origin"] == "http://localhost:5001"

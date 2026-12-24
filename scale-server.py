@@ -76,13 +76,17 @@ def _hostname_of(netloc):
         return None
 
 
-def _is_local_origin(origin):
-    """True only for http origins whose parsed hostname is exactly an allowed local name."""
+def _is_local_origin(origin, host):
+    """True only for an http origin with an allowed local hostname and the same
+    port as `host`, this request's Host header. The port matters: the public page
+    carries the auth token, so any other web app on this machine that could read
+    it could drive the cluster."""
     try:
         parts = urlsplit(origin)
+        return (parts.scheme == "http" and parts.hostname in _LOCAL_HOSTNAMES
+                and parts.port == urlsplit("//" + host).port)
     except ValueError:
         return False
-    return parts.scheme == "http" and parts.hostname in _LOCAL_HOSTNAMES
 
 
 def cors(response):
@@ -90,7 +94,7 @@ def cors(response):
     # Loopback origins only — file:// (null origin) is no longer served as a
     # supported delivery mode (see getBackendUrl() on the frontend); the token
     # below is the real gate, this just narrows who can even see a response.
-    if _is_local_origin(origin):
+    if _is_local_origin(origin, request.host):
         response.headers["Access-Control-Allow-Origin"] = origin
     response.headers["Access-Control-Allow-Headers"] = f"Content-Type, {_TOKEN_HEADER}"
     response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"

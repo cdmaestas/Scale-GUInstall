@@ -185,7 +185,8 @@ or
 (otherwise HTTP 421), which prevents DNS rebinding.
 CORS headers are sent only for
 .B http
-origins whose hostname is exactly one of those names;
+origins whose hostname is exactly one of those names and whose port is the
+server's own;
 look\-alike hosts such as
 .B localhost.example.com
 are refused.

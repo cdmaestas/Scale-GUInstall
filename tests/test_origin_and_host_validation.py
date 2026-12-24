@@ -20,7 +20,9 @@ def _get(ss, path="/", **headers):
     "http://LOCALHOST:5001",
 ])
 def test_loopback_origins_are_allowed(ss, origin):
-    assert _get(ss, Origin=origin).headers.get("Access-Control-Allow-Origin") == origin
+    port = origin.rsplit(":", 1)[-1]
+    host = f"127.0.0.1:{port}" if port.isdigit() else "127.0.0.1"
+    assert _get(ss, Origin=origin, Host=host).headers.get("Access-Control-Allow-Origin") == origin
 
 
 @pytest.mark.parametrize("origin", [
