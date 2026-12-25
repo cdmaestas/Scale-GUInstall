@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- **Safety:** importing a configuration that was exported while live switched the page to live while the header, banner and Settings still said "Dry Run", so the next Run Install ran for real. An import now always turns Dry Run on, and exports no longer contain the mode.
+
+- **Safety:** the Pre/Post Checks page showed fixed results (`[PASS] SSH: All nodes reachable (5/5)`, `All 8 NSDs active and healthy`) without contacting any node, even in live mode. It now runs the toolkit's own install, deploy and upgrade pre-checks and post-checks, and reports a pass only when the toolkit exits 0. The check lists it offered, which nothing implemented, are gone. **Treat any earlier result from that page as no check at all.**
+
+- **Fixed:** Node Configuration ended in `[OK] All node add commands completed.`, and `check_operation` reported success, even when nodes failed to be added. It now ends in an error that names them, and says which ones are no longer in the cluster definition (each node is deleted before it is added again).
+
+- **Fixed:** the page took "another operation is already running" as success: it recorded a setup that never ran, and added a disk to its NSD list as though it had been wiped. A refused command now counts as a failure.
+
+- **Fixed:** Populate from Cluster never ran from the page, even in live mode, and then showed "Configuration populated successfully", also after an error. It now runs, and shows that panel only when the import succeeded.
+
 - The release workflow no longer deletes old releases or their tags. It kept the newest 3, counting prereleases, so cutting an rc would have removed the oldest release.
 
 - **Security:** CORS headers now go only to an origin on this server's own port. Any web app on a loopback address could read the page, and with it the auth token. `binpath` for PATH setup must be absolute directories that ordinary users cannot write to, since it is added to sudo's `secure_path` on every node. Host and SSH user names starting with `-` are refused, and command previews escape their values.
@@ -11,6 +21,8 @@
 - The help page, README, man page and release notes now describe S3 in place of Swift, the Grafana Bridge, sudo's `secure_path` and the 421 response, and verify the RPM with `rpm --checksig`.
 
 - **Packages install without network access.** Flask, waitress and their dependencies now ship inside the RPM and DEB (`/usr/lib/scale-guinstall/vendor`, versions pinned with hashes in `packaging/requirements.lock`). Before, the install scripts ran `pip` against PyPI: offline, the RPM reported success with a server that could not start, and the DEB was left half-configured. The packages no longer depend on `python3-venv` or `pip`. Upgrading removes the old `venv/` (while the service is running it is kept, with a message to restart). Building the packages now needs network access and Python 3.10+.
+
+- **Release packaging:** the RPM is always built in the rpm 4 format. Built in the format rpm 6 defaults to, as on GitHub's current `ubuntu-latest`, it passed the release check but looked unsigned on EL8 and EL9. The check now rejects such an RPM.
 
 - **Release packaging:** DEBs are now signed (`debsigs`) and checked with `debsig-verify` before publishing; releases attach `scale-guinstall-debsig-policy.pol`, and the README says how to verify a DEB. The DEB is built with gzip members so it can be signed.
 

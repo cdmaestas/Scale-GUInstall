@@ -1321,10 +1321,15 @@ def stream_nodes():
                 "nsd": "-n", "manager": "-m", "quorum": "-q", "admin": "-a",
                 "protocol": "-p", "gui": "-g", "ems": "-e", "callhome": "-c",
             }
+            # Every node is tried even if an earlier one failed, but the
+            # operation only counts as a success if all of them were added.
+            failed = []
             for node in nodes:
                 hostname = node.get("hostname", "")
                 roles = node.get("roles", [])
                 if not hostname:
+                    yield sse("error", "[ERROR] Skipped a node that has no hostname.")
+                    failed.append("a node with no hostname")
                     continue
                 if not _VALID_HOSTNAME_RE.fullmatch(hostname):
                     yield sse("error", f"[ERROR] Invalid hostname: {hostname!r}")
@@ -1333,7 +1338,8 @@ def stream_nodes():
                 # Delete first so role changes take effect cleanly
                 del_cmd = ["sudo", "-n", toolkit, "node", "delete", hostname]
                 yield sse("info", f"$ {' '.join(del_cmd)}")
-                yield from stream_process(del_cmd, dry_run=dry_run, op=op)  # ignore rc — node may not exist yet
+                # A failed delete is fine: the node may not be defined yet.
+                was_defined = (yield from stream_process(del_cmd, dry_run=dry_run, op=op)) == 0
 
                 role_flags = [role_flag_map[r] for r in roles if r in role_flag_map]
                 add_cmd = ["sudo", "-n", toolkit, "node", "add", hostname] + role_flags
@@ -1343,10 +1349,17 @@ def stream_nodes():
                     yield sse_final_status(dry_run, f"[OK] Node {hostname} added.")
                 else:
                     yield sse("error", f"[ERROR] Failed to add node {hostname} (exit code {rc}).")
+                    failed.append(f"{hostname} (exit code {rc}"
+                                  + (", and no longer in the cluster definition)" if was_defined else ")"))
 
-            yield sse_final_status(dry_run, "[OK] All node add commands completed.")
+            if failed:
+                line = f"[ERROR] Node configuration finished with failures: {', '.join(failed)}."
+                yield sse("error", line)
+                _append_operation_line(op, line)
+            else:
+                yield sse_final_status(dry_run, "[OK] All node add commands completed.")
             if op:
-                _release_operation(op, "success")
+                _release_operation(op, "error" if failed else "success")
 
         except Exception as exc:
             yield sse("error", f"[ERROR] Unexpected server error: {exc}")

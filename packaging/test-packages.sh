@@ -148,6 +148,15 @@ ok "a signed RPM and DEB are accepted"
 expect_fail "an unsigned RPM" "not signed" "$verify" "$WORK/unsigned" "$WORK/release.asc" "$WORK/release.pol"
 expect_fail "an RPM signed by another key" "NOT OK" "$verify" "$WORK/wrongkey" "$WORK/release.asc" "$WORK/release.pol"
 
+# Only rpm 6 can build a package whose signature rpm 4 cannot see.
+if [[ $(rpmsign --help) == *--rpmv6* ]]; then
+    cp -R "$WORK/final" "$WORK/format6"
+    sed -i 's/_rpmformat 4/_rpmformat 6/' "$WORK/format6/packaging/build-pkg.sh"
+    "$WORK/format6/packaging/build-pkg.sh" >"$WORK/format6/build.log" 2>&1 || { cat "$WORK/format6/build.log" >&2; fail "build in format 6"; }
+    expect_fail "an RPM whose signature EL8 and EL9 cannot see" "no signature that rpm 4" \
+        sign_with "$WORK/release.key" release format6/dist
+fi
+
 mkdir "$WORK/unsigned-deb" "$WORK/wrongkey-deb"
 cp "$WORK"/signed/*.rpm "$WORK"/unsigned/*.deb "$WORK/unsigned-deb/"
 cp "$WORK"/signed/*.rpm "$WORK"/wrongkey/*.deb "$WORK/wrongkey-deb/"

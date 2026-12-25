@@ -2876,47 +2876,38 @@
     <div class="page-section" id="page-checks">
       <div class="page-header">
         <h1>Pre &amp; Post Checks</h1>
-        <p>Run validation checks before and after installation, deployment, or upgrade operations.</p>
+        <p>Run the toolkit's own checks before and after an installation, deployment, or upgrade.</p>
       </div>
 
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--spacing-06)">
         <div>
           <div class="panel" style="margin-bottom:var(--spacing-05)">
-            <div class="panel-header"><div><h3>Pre-Checks</h3><p>Run before installation or deployment</p></div></div>
+            <div class="panel-header"><div><h3>Pre-Checks</h3><p>Run before the operation</p></div></div>
             <div class="panel-body">
-              <div class="checkbox-group" style="margin-bottom:var(--spacing-05)">
-                <label class="checkbox-item"><input type="checkbox" checked><div><span>Node connectivity</span><span class="label-desc">Test SSH access to all nodes</span></div></label>
-                <label class="checkbox-item"><input type="checkbox" checked><div><span>OS prerequisites</span><span class="label-desc">Verify kernel version and required packages</span></div></label>
-                <label class="checkbox-item"><input type="checkbox" checked><div><span>Network validation</span><span class="label-desc">Check subnet and routing between nodes</span></div></label>
-                <label class="checkbox-item"><input type="checkbox" checked><div><span>Disk availability</span><span class="label-desc">Validate NSD disks are accessible and unformatted</span></div></label>
-                <label class="checkbox-item"><input type="checkbox" checked><div><span>Port availability</span><span class="label-desc">Check GPFS daemon ports are open (1191)</span></div></label>
-                <label class="checkbox-item"><input type="checkbox"><div><span>Firewall rules</span><span class="label-desc">Verify firewall allows GPFS traffic</span></div></label>
-                <label class="checkbox-item"><input type="checkbox"><div><span>Time sync (NTP)</span><span class="label-desc">Check clocks are synchronized across nodes</span></div></label>
+              <div class="btn-group">
+                <button class="btn btn-primary check-btn" onclick="runCheck('precheck-install')">Install</button>
+                <button class="btn btn-primary check-btn" onclick="runCheck('precheck-deploy')">Deploy</button>
+                <button class="btn btn-primary check-btn" onclick="runCheck('upgrade-precheck')">Upgrade</button>
               </div>
-              <button class="btn btn-primary" onclick="runChecks('pre')">
-                <svg width="16" height="16" viewBox="0 0 32 32" fill="currentColor"><path d="M16 2a14 14 0 1014 14A14 14 0 0016 2zm-2 19.59l-5-5L10.41 15 14 18.59 21.59 11 23 12.41z"/></svg>
-                Run All Pre-Checks
-              </button>
             </div>
           </div>
 
-          <div class="panel">
-            <div class="panel-header"><div><h3>Post-Checks</h3><p>Run after installation or deployment to verify success</p></div></div>
+          <div class="panel" style="margin-bottom:var(--spacing-05)">
+            <div class="panel-header"><div><h3>Post-Checks</h3><p>Run after the operation</p></div></div>
             <div class="panel-body">
-              <div class="checkbox-group" style="margin-bottom:var(--spacing-05)">
-                <label class="checkbox-item"><input type="checkbox" checked><div><span>GPFS daemon status</span><span class="label-desc">Verify mmfsd is running on all nodes</span></div></label>
-                <label class="checkbox-item"><input type="checkbox" checked><div><span>Filesystem mounted</span><span class="label-desc">Check filesystem is mounted on all nodes</span></div></label>
-                <label class="checkbox-item"><input type="checkbox" checked><div><span>NSD disk status</span><span class="label-desc">Verify all NSDs are active</span></div></label>
-                <label class="checkbox-item"><input type="checkbox" checked><div><span>Cluster health</span><span class="label-desc">Run mmhealth node show</span></div></label>
-                <label class="checkbox-item"><input type="checkbox"><div><span>Protocol services</span><span class="label-desc">Verify NFS/SMB exports are accessible</span></div></label>
-                <label class="checkbox-item"><input type="checkbox"><div><span>Performance baseline</span><span class="label-desc">Run basic I/O benchmark</span></div></label>
+              <div class="btn-group">
+                <button class="btn btn-secondary check-btn" onclick="runCheck('postcheck-install')">Install</button>
+                <button class="btn btn-secondary check-btn" onclick="runCheck('postcheck-deploy')">Deploy</button>
+                <button class="btn btn-secondary check-btn" onclick="runCheck('upgrade-postcheck')">Upgrade</button>
               </div>
-              <button class="btn btn-secondary" onclick="runChecks('post')">
-                <svg width="16" height="16" viewBox="0 0 32 32" fill="currentColor"><path d="M16 2a14 14 0 1014 14A14 14 0 0016 2zm-2 19.59l-5-5L10.41 15 14 18.59 21.59 11 23 12.41z"/></svg>
-                Run All Post-Checks
-              </button>
             </div>
           </div>
+
+          <label class="checkbox-item">
+            <input type="checkbox" id="checks-skip-ssh" checked>
+            <div><span>Skip SSH check <code>--skip ssh</code></span><span class="label-desc">Leaves out the toolkit's SSH connectivity check, as on the Install and Upgrade pages.</span></div>
+          </label>
+          <div class="form-help" style="margin-top:var(--spacing-05)">With Dry Run on, these buttons only show the command. No check is made.</div>
         </div>
 
         <div>
@@ -2924,26 +2915,10 @@
             <div class="panel-header"><div><h3>Check Results</h3></div></div>
             <div class="terminal-toolbar"><span>Output</span><button class="btn btn-sm btn-ghost" onclick="clearChecksTerminal()">Clear</button></div>
             <div class="terminal" id="checks-terminal" style="min-height:400px">
-              <div class="terminal-line muted"># Select checks and click Run</div>
+              <div class="terminal-line muted"># No check has been run</div>
               <div class="terminal-line normal terminal-cursor"></div>
             </div>
-
-            <div id="checks-summary" style="display:none; padding:var(--spacing-05)">
-              <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:var(--spacing-04)">
-                <div style="background:rgba(66,190,101,0.1); border:1px solid var(--cds-support-success); padding:var(--spacing-04); text-align:center">
-                  <div style="font-size:24px; font-weight:300; color:var(--cds-support-success)" id="checks-pass">0</div>
-                  <div style="font-size:11px; color:var(--cds-text-secondary)">PASSED</div>
-                </div>
-                <div style="background:rgba(241,194,27,0.1); border:1px solid var(--cds-support-warning); padding:var(--spacing-04); text-align:center">
-                  <div style="font-size:24px; font-weight:300; color:var(--cds-support-warning)" id="checks-warn">0</div>
-                  <div style="font-size:11px; color:var(--cds-text-secondary)">WARNINGS</div>
-                </div>
-                <div style="background:rgba(218,30,40,0.1); border:1px solid var(--cds-support-error); padding:var(--spacing-04); text-align:center">
-                  <div style="font-size:24px; font-weight:300; color:var(--cds-support-error)" id="checks-fail">0</div>
-                  <div style="font-size:11px; color:var(--cds-text-secondary)">FAILED</div>
-                </div>
-              </div>
-            </div>
+            <div id="checks-result" role="status" style="padding:var(--spacing-05); color:var(--cds-text-secondary)">No check has been run.</div>
           </div>
         </div>
       </div>
@@ -4949,7 +4924,7 @@ async function checkPrepareBackend() {
 
 function sseTypeToTerminalType(type) {
   if (type === 'success') return 'success';
-  if (type === 'error')   return 'error';
+  if (type === 'error' || type === 'busy') return 'error';
   if (type === 'info')    return 'info';
   if (type === 'muted' || type === 'warn') return 'muted';
   return 'normal';
@@ -5043,7 +5018,8 @@ async function streamToTerminal(termId, url, onDone, onEvent) {
             _lastFakeNsdPath = msg.line;
             continue;
           }
-          if (msg.type === 'error') sawError = true;
+          // 'busy' means the server refused to start the command.
+          if (msg.type === 'error' || msg.type === 'busy') sawError = true;
           if (onEvent) onEvent(msg.type, msg.line);
           appendToTerminal(termId, msg.line, sseTypeToTerminalType(msg.type));
         }
@@ -5105,7 +5081,8 @@ async function streamToTerminalPost(termId, url, body, onDone) {
             continue;
           }
           if (msg.type === 'done') { if (onDone) onDone(!sawError); return; }
-          if (msg.type === 'error') sawError = true;
+          // 'busy' means the server refused to start the command.
+          if (msg.type === 'error' || msg.type === 'busy') sawError = true;
           appendToTerminal(termId, msg.line, sseTypeToTerminalType(msg.type));
         }
       }
@@ -5903,7 +5880,9 @@ async function populateCluster(btn) {
   if (!node) { alert('Enter a cluster node first'); return; }
   const skipNsd = document.getElementById('pop-skip-nsd')?.checked;
   const termId  = 'pop-terminal';
+  const results = document.getElementById('pop-results');
   updatePopulatePreview();
+  results.style.display = 'none';  // it may still show an earlier run's success
 
   if (state.dryRun) {
     const tp = state.toolkitPath;
@@ -5926,57 +5905,61 @@ async function populateCluster(btn) {
     node,
     skip_nsd:  skipNsd,
     overwrite: document.getElementById('pop-overwrite')?.checked || false,
-  });
+    dry_run:   false,
+  }, ok => { if (ok) results.style.display = 'block'; });
   if (btn) btn.disabled = false;
-  document.getElementById('pop-results').style.display = 'block';
 }
 
 // ===== CHECKS =====
-function runChecks(type) {
+const CHECKS = {
+  'precheck-install':  ['Install pre-check',  'install --precheck'],
+  'precheck-deploy':   ['Deploy pre-check',   'deploy --precheck'],
+  'upgrade-precheck':  ['Upgrade pre-check',  'upgrade precheck'],
+  'postcheck-install': ['Install post-check', 'install --postcheck'],
+  'postcheck-deploy':  ['Deploy post-check',  'deploy --postcheck'],
+  'upgrade-postcheck': ['Upgrade post-check', 'upgrade postcheck'],
+};
+
+function showCheckResult(text, color) {
+  const el = document.getElementById('checks-result');
+  el.textContent = text;
+  el.style.color = `var(--cds-${color})`;
+}
+
+// The verdict is the toolkit's exit code, as the backend reports it. Anything
+// short of that (busy, unreachable, cut off) is not a pass.
+async function runCheck(phase) {
+  const [name, args] = CHECKS[phase];
   const termId = 'checks-terminal';
-  const isPrecheck = type === 'pre';
-  const label = isPrecheck ? 'Pre' : 'Post';
-  appendToTerminal(termId, `$ ${state.toolkitPath} ${isPrecheck ? 'precheck' : 'postcheck'}`, 'info');
-  
-  const checkLines = isPrecheck ? [
-    [300,'[CHECK] SSH connectivity to all nodes...','normal'],
-    [800,'[PASS] SSH: All nodes reachable (5/5)','success'],
-    [1100,'[CHECK] OS prerequisites...','normal'],
-    [1600,'[PASS] OS: RHEL 8.x detected on all nodes','success'],
-    [1900,'[CHECK] Kernel version compatibility...','normal'],
-    [2400,'[PASS] Kernel: Compatible version (4.18.0)','success'],
-    [2700,'[CHECK] Network connectivity between nodes...','normal'],
-    [3200,'[PASS] Network: All inter-node routes verified','success'],
-    [3500,'[CHECK] Disk availability...','normal'],
-    [4000,'[PASS] Disks: 8/8 NSDs available','success'],
-    [4300,'[CHECK] Port 1191 availability...','normal'],
-    [4800,'[WARN] Port 1191 blocked by firewall on 1 node','warning'],
-    [5100,'[CHECK] SELinux status...','normal'],
-    [5600,'[PASS] SELinux: Disabled or permissive','success'],
-    [5900,'[INFO] Pre-checks complete: 6 PASS, 1 WARN, 0 FAIL','warning'],
-  ] : [
-    [300,'[CHECK] GPFS daemon status...','normal'],
-    [800,'[PASS] mmfsd running on all nodes','success'],
-    [1100,'[CHECK] Filesystem mount status...','normal'],
-    [1600,'[PASS] Filesystem mounted on all nodes','success'],
-    [1900,'[CHECK] NSD disk status...','normal'],
-    [2400,'[PASS] All 8 NSDs active and healthy','success'],
-    [2700,'[CHECK] Cluster quorum...','normal'],
-    [3200,'[PASS] Quorum: 3/3 quorum nodes participating','success'],
-    [3500,'[CHECK] Protocol services...','normal'],
-    [4000,'[PASS] NFS service running on 2 protocol nodes','success'],
-    [4300,'[INFO] Post-checks complete: 5 PASS, 0 WARN, 0 FAIL','success'],
-  ];
-  
-  checkLines.forEach(([delay, msg, type]) => appendToTerminal(termId, msg, type, delay));
-  
-  setTimeout(() => {
-    const summary = document.getElementById('checks-summary');
-    summary.style.display = 'block';
-    document.getElementById('checks-pass').textContent = isPrecheck ? '6' : '5';
-    document.getElementById('checks-warn').textContent = isPrecheck ? '1' : '0';
-    document.getElementById('checks-fail').textContent = '0';
-  }, isPrecheck ? 6200 : 4600);
+  const skipSsh = document.getElementById('checks-skip-ssh').checked;
+
+  if (state.dryRun) {
+    appendToTerminal(termId, `$ sudo ${state.toolkitPath} ${args}${skipSsh ? ' --skip ssh' : ''}  # (dry run)`, 'info');
+    appendToTerminal(termId, '[DRY RUN] Command preview only — nothing executed.', 'muted');
+    showCheckResult(`${name}: not run. Dry Run is on.`, 'text-secondary');
+    return;
+  }
+
+  const buttons = document.querySelectorAll('.check-btn');
+  buttons.forEach(b => { b.disabled = true; });
+  showCheckResult(`${name}: running…`, 'text-secondary');
+  let passed = false;
+  let busy = false;
+  try {
+    const params = new URLSearchParams({ toolkit: state.toolkitPath, phase, skip_ssh: skipSsh, dry_run: 'false' });
+    await streamToTerminal(termId, `${getBackendUrl()}/api/stream/phase?${params}`,
+      ok => { passed = ok; },
+      type => { if (type === 'busy') busy = true; });
+  } finally {
+    buttons.forEach(b => { b.disabled = false; });
+    if (busy) {
+      showCheckResult(`${name}: not run. Another operation is in progress.`, 'support-warning');
+    } else if (passed) {
+      showCheckResult(`${name}: passed, according to the toolkit. Read the output for warnings.`, 'support-success');
+    } else {
+      showCheckResult(`${name}: failed or did not finish. See the output.`, 'support-error');
+    }
+  }
 }
 
 // ===== MISC =====
@@ -6045,7 +6028,9 @@ async function testBackendConnection(btn) {
 }
 
 function exportConfig() {
-  const json = JSON.stringify(state, null, 2);
+  // Dry Run is a choice made on this page, not part of the configuration.
+  const { dryRun, ...config } = state;
+  const json = JSON.stringify(config, null, 2);
   const a = document.createElement('a');
   a.href = 'data:application/json,' + encodeURIComponent(json);
   a.download = 'scale-toolkit-config.json';
@@ -6059,10 +6044,14 @@ function importConfig() {
     const reader = new FileReader();
     reader.onload = ev => {
       try {
-        const cfg = JSON.parse(ev.target.result);
+        const { dryRun, ...cfg } = JSON.parse(ev.target.result);
+        // A file must never decide whether commands run for real (files exported
+        // before this was fixed carry dryRun). Every import starts in Dry Run, as
+        // a reload does, and this keeps the header, banner and buttons in step.
+        setDryRunState(true);
         Object.assign(state, cfg);
         updateNodeDisplay(); updateNSDDisplay(); updateAllPreviews();
-        alert('Configuration imported successfully');
+        alert('Configuration imported. Dry Run is on.');
       } catch { alert('Invalid configuration file'); }
     };
     reader.readAsText(e.target.files[0]);
